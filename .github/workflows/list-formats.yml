@@ -35,7 +35,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: /opt/ytdlp
-          key: ytdlp-sabr-branch-v2
+          key: ytdlp-sabr-branch-v3
 
       - name: Install yt-dlp SABR branch (cache miss only)
         if: steps.cache-ytdlp.outputs.cache-hit != 'true'
@@ -78,6 +78,7 @@ jobs:
 
       - name: List formats
         run: |
+          set -o pipefail
           yt-dlp --version
           echo '```' >> $GITHUB_STEP_SUMMARY
           yt-dlp --cookies cookies.txt --remote-components ejs:github \
