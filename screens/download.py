@@ -10,13 +10,6 @@ def build_quality_list(nav, url, formats, from_phone=False, on_github=None):
     GitHub list."""
     nav.clear()
     nav.add(Label(text="Choose quality", size_hint_y=None, height=40))
-    if from_phone:
-        nav.add(wrapped_label("Read on this phone. Every quality uses the closest "
-                              "available height; for exact codecs use the GitHub list."))
-        if on_github:
-            full_btn = Button(text="Full list from GitHub (codecs)", size_hint_y=None, height=50)
-            full_btn.bind(on_press=lambda i: on_github())
-            nav.add(full_btn)
     for fmt_id, label, size_label, codec_label in formats:
         details = []
         if size_label:
