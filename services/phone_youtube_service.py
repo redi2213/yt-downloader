@@ -15,7 +15,10 @@ workflow understands (the same one the Quick Download buttons send).
 Blocking functions (call them from a background thread). Pure helpers, no Kivy.
 """
 
-_PLAYER_CLIENT_TRIES = (["android_vr"], None)  # None = yt-dlp's own default clients
+# None = yt-dlp's own default clients (what Link Lab uses). All are read at the same time and merged,
+# so every height any client can see is listed, and the wait is that of the slowest one (max _WAIT s).
+_PLAYER_CLIENT_TRIES = (None, ["android_vr"], ["tv"], ["web_safari"], ["ios"])
+_WAIT = 20
 
 
 def _yt_dlp():
@@ -137,18 +140,29 @@ def qualities_from_info(info):
     return results
 
 
+def _read_info(yt_dlp, url, clients):
+    with yt_dlp.YoutubeDL(_options(clients=clients)) as ydl:
+        return ydl.extract_info(url, download=False)
+
+
 def list_qualities(url):
-    """The qualities of one video, or raises when the phone could not read it."""
+    """The qualities of one video (every height any player client sees), or raises when the phone
+    could not read it. The clients run in parallel; their formats are merged."""
+    from concurrent.futures import ThreadPoolExecutor, wait
     yt_dlp = _yt_dlp()
-    last_error = None
-    for clients in _PLAYER_CLIENT_TRIES:
+    pool = ThreadPoolExecutor(max_workers=len(_PLAYER_CLIENT_TRIES))
+    futures = [pool.submit(_read_info, yt_dlp, url, c) for c in _PLAYER_CLIENT_TRIES]
+    done, _pending = wait(futures, timeout=_WAIT)
+    pool.shutdown(wait=False)
+    formats, last_error = [], None
+    for fut in futures:
+        if fut not in done:
+            continue
         try:
-            with yt_dlp.YoutubeDL(_options(clients=clients)) as ydl:
-                info = ydl.extract_info(url, download=False)
-            results = qualities_from_info(info)
-            if results:
-                return results
-            last_error = RuntimeError("no qualities came back")
+            formats.extend((fut.result() or {}).get("formats") or [])
         except Exception as e:
             last_error = e
+    results = qualities_from_info({"formats": formats})
+    if results:
+        return results
     raise RuntimeError(str(last_error)[:80] if last_error else "no qualities came back")
