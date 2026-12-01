@@ -321,6 +321,21 @@
       "file": "instamod.py",
       "description": "Reads instamod.app on the phone without ads, drops the ad redirects before the real links, shows the newest app versions (NEW mark) and gets direct MediaFire/Drive links.",
       "min_host": 1
+    },
+    {
+      "id": "dlpsgame_links",
+      "title": "DLPSGame links",
+      "file": "dlpsgame_links.py",
+      "description": "Give a dlpsgame.com game page link, get the real file-host links (AkiraBox, Rootz, VikingFile, DataNodes ...) and the password. Decodes the shrinkearn wrapper, reads downloadgameps3.net with the Cloudflare cookie from your newest Browser export. Runs on this phone, no GitHub run.",
+      "min_host": 1,
+      "meta": {
+        "id": "dlpsgame_links",
+        "title": "DLPSGame links",
+        "domains": [
+          "dlpsgame.com",
+          "www.dlpsgame.com"
+        ]
+      }
     }
   ]
 }
