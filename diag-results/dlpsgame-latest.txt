@@ -1,0 +1,11 @@
+DLPSGame links log
+2026-12-01 05:48:26 UTC
+python 3.14.2 | Android-13-aarch64-64bit-ELF
+app_version=2.88 id=dlpsgame_links
+page: https://dlpsgame.com/nine-parchments-ps4-pkg
+
+--- steps ---
+GET https://dlpsgame.com/nine-parchments-ps4-pkg -> HTTP 200, 104784 bytes
+
+--- result ---
+FAILED: No download link found on the game page (layout changed?)
