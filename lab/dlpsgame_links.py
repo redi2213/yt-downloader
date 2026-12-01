@@ -161,6 +161,23 @@ def anchor_href(attr):
     return g("href")
 
 
+PAYLOAD_RE = re.compile(r"<div\b[^>]*\bdata-payload=\"([^\"]+)\"[^>]*>.*?</div>", re.S | re.I)
+
+
+def expand(html):
+    """The site hides link blocks as base64 HTML in data-payload and decodes them with JS: decode them here."""
+    def rep(m):
+        v = m.group(1).strip()
+        for fn in (base64.b64decode, base64.urlsafe_b64decode):
+            try:
+                return fn(v + "=" * (-len(v) % 4)).decode("utf-8", "ignore")
+            except Exception:
+                pass
+        return m.group(0)
+    return PAYLOAD_RE.sub(rep, html or "")
+
+
+
 def page_title(html):
     m = re.search(r"<title>(.*?)</title>", html or "", re.I | re.S)
     t = _text(m.group(1)) if m else ""
@@ -324,6 +341,7 @@ def collect(page, log):
     cache = {}
     html = _fetch(page, log, cache)
     title = page_title(html)
+    html = expand(html)
     groups = parse_game(html)
     if not groups:
         raise Fail("No download link found on the game page (layout changed?)")
@@ -337,7 +355,7 @@ def collect(page, log):
                 continue
             if url not in middle:
                 try:
-                    r, pw = parse_middle(_fetch(url, log, cache))
+                    r, pw = parse_middle(expand(_fetch(url, log, cache)))
                     middle[url] = (r, pw, "")
                     log.append("  middle page %s: %d link(s)%s" % (_host(url), len(r), ", password found" if pw else ""))
                     if not r:
