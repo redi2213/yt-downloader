@@ -99,7 +99,7 @@ jobs:
           path: /opt/ytdlp
           # Bump the -v suffix to force a fresh pull of the SABR branch (it's still
           # under active development on coletdjnz/yt-dlp-dev, unmerged as of now)
-          key: ytdlp-sabr-branch-v3
+          key: ytdlp-sabr-branch-v4
 
       - name: Install yt-dlp SABR branch (cache miss only)
         if: steps.cache-ytdlp.outputs.cache-hit != 'true'
