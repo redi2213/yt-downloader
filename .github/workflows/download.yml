@@ -385,8 +385,11 @@ jobs:
             echo "Audio tier: $AUDIO_TIER"
             echo "Format spec: $FORMAT_SPEC"
 
+            # Cookies are used first; the last-resort retry below drops them (public videos
+            # can fail mid-stream with "GVS PO Token invalid" when the cookie session is stale).
+            COOKIE_ARGS=(--cookies cookies.txt)
             run_dl() {  # $1 = -f spec
-              yt-dlp --cookies cookies.txt --remote-components ejs:github \
+              yt-dlp "${COOKIE_ARGS[@]}" --remote-components ejs:github \
                 --extractor-args "$CLIENT_ARGS" \
                 --windows-filenames "${COMMON_SPEED_FLAGS[@]}" \
                 "${SORT_ARGS[@]}" \
@@ -399,6 +402,7 @@ jobs:
             }
 
             DL_OK=1
+            ORIG_SPEC="$FORMAT_SPEC"
             if ! run_dl "$FORMAT_SPEC"; then
               if [ -n "$FALLBACK_SPEC" ] && [ "$FALLBACK_SPEC" != "$FORMAT_SPEC" ]; then
                 echo "::warning::Download failed with: $FORMAT_SPEC"
@@ -409,6 +413,15 @@ jobs:
               else
                 DL_OK=0
               fi
+            fi
+
+            if [ "$DL_OK" != "1" ]; then
+              echo "::warning::Both attempts failed with cookies; last retry without cookies: $ORIG_SPEC"
+              rm -f filename.txt metadata.txt
+              rm -f -- *.f[0-9]*.mkv *.f[0-9]*.mp4 *.f[0-9]*.webm *.part *.ytdl
+              COOKIE_ARGS=()
+              FORMAT_SPEC="$ORIG_SPEC"
+              if run_dl "$FORMAT_SPEC"; then DL_OK=1; fi
             fi
 
             if [ "$DL_OK" != "1" ]; then
