@@ -29,3 +29,16 @@ series_id=284923 name=شاه‌گُل publish=چهارشنبه، 20:00
 season 1: 16 episodes
 episode S01E16 قسمت چهاردهم (id 297786)
   getPlayInfo OK (0.6s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer74.iranlms.ir/play/st8/6b10405f90200f732d462aa2/playlist.m3u8?token=<hidden>
+[Fri 09:33] بچه‌ زرنگ: گروه نجات جنگل (manual): NEW: S01E13 قسمت سیزدهم, S01E14 قسمت چهاردهم
+media id 290854 | season=1 episodes=13-14 quality=master | your auth
+  getAccountInfo OK (0.5s) keys=[subscription_info,user_info]
+  subscription_info: {"has_paid_subscription": false, "has_network_subscription": true, "network_subscription_type": "MCI"}
+  getMedia OK (0.4s) keys=[media]
+title=بچه‌‌زرنگ: گروه نجات جنگل type=Series
+series_id=290854 name=بچه‌‌زرنگ: گروه نجات جنگل publish=-
+  getSeasonEpisodes OK (0.4s) keys=[episodes]
+season 1: 14 episodes
+episode S01E13 قسمت سیزدهم (id 297787)
+  getPlayInfo OK (0.6s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer88.iranlms.ir/play/st4/6b10e41143667864931b3fbb/playlist.m3u8?token=<hidden>
+episode S01E14 قسمت چهاردهم (id 297788)
+  getPlayInfo OK (0.6s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer52.iranlms.ir/play/st8/6b10e436e0a0b03eb5c0345f/playlist.m3u8?token=<hidden>
