@@ -16,3 +16,16 @@ series_id=292600 name=تاکسی publish=چهارشنبه‌ها، 20:00
 season 1: 9 episodes
 episode S01E09 قسمت نهم (id 293706)
   getPlayInfo OK (0.6s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_skips,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer17.iranlms.ir/play/st8/6b1042e41d6af78d2a574879/playlist.m3u8?token=<hidden>
+[Fri 09:33] شاه‌گُل (manual): NEW: S01E16 قسمت چهاردهم
+  getMedia OK (0.7s) keys=[media]
+  getSeasonEpisodes OK (0.6s) keys=[episodes]
+media id 284923 | season=1 episodes=16-16 quality=master | your auth
+  getAccountInfo OK (0.5s) keys=[subscription_info,user_info]
+  subscription_info: {"has_paid_subscription": false, "has_network_subscription": true, "network_subscription_type": "MCI"}
+  getMedia OK (0.5s) keys=[media]
+title=شاه‌گُل type=Series
+series_id=284923 name=شاه‌گُل publish=چهارشنبه، 20:00
+  getSeasonEpisodes OK (0.5s) keys=[episodes]
+season 1: 16 episodes
+episode S01E16 قسمت چهاردهم (id 297786)
+  getPlayInfo OK (0.6s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer74.iranlms.ir/play/st8/6b10405f90200f732d462aa2/playlist.m3u8?token=<hidden>
