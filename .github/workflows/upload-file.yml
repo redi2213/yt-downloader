@@ -266,6 +266,15 @@ jobs:
           mv "$FINAL_NAME" "../release_asset/$FINAL_NAME"
           echo "filename=$FINAL_NAME" >> "$GITHUB_OUTPUT"
 
+      - name: Install rar (only when a file is 2 GB or more)
+        continue-on-error: true
+        run: |
+          if [ -n "$(find release_asset -type f -size +1900M 2>/dev/null)" ]; then
+            sudo apt-get install -y -qq rar \
+              || { curl -fsSL https://www.rarlab.com/rar/rarlinux-x64-712.tar.gz | tar xz -C /tmp && sudo cp /tmp/rar/rar /usr/local/bin/rar; }
+            rar | head -2 || true
+          fi
+
       - name: Get the publish scripts
         uses: actions/checkout@v4
         with:
