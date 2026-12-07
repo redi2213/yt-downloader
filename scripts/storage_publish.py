@@ -216,10 +216,36 @@ def split_file(path):
     return _byte_split(path, parts)
 
 
-def split_large(files):
+def rar_split(path):
+    """Cuts a file into RAR volumes (name.part1.rar, name.part2.rar, ...), stored without
+    compression. Returns the volume list, or None when rar is missing or failed."""
+    rar = shutil.which("rar")
+    if not rar:
+        return None
+    base = os.path.splitext(path)[0]
+    for old in glob.glob(f"{glob.escape(base)}.part*.rar") + glob.glob(f"{glob.escape(base)}.rar"):
+        os.remove(old)
+    r = subprocess.run([rar, "a", "-m0", "-ep", "-inul", f"-v{PART_TARGET}b", f"{base}.rar", path],
+                       capture_output=True, text=True)
+    made = sorted(glob.glob(f"{glob.escape(base)}.part*.rar")) or sorted(glob.glob(f"{glob.escape(base)}.rar"))
+    if r.returncode == 0 and made and all(os.path.getsize(m) < SPLIT_AT for m in made):
+        os.remove(path)
+        print(f"Cut {os.path.basename(path)} into {len(made)} RAR parts (open the first one: .part1.rar)")
+        return made
+    for m in made:
+        os.remove(m)
+    print(f"::warning::{os.path.basename(path)}: rar failed ({(r.stderr or r.stdout).strip()[:200]}), using the other cut")
+    return None
+
+
+def split_large(files, use_rar=False):
     out = []
     for path in files:
-        out += split_file(path) if os.path.getsize(path) >= SPLIT_AT else [path]
+        if os.path.getsize(path) < SPLIT_AT:
+            out.append(path)
+            continue
+        parts = rar_split(path) if use_rar else None
+        out += parts or split_file(path)
     return out
 
 
@@ -350,8 +376,8 @@ def cmd_upload(args, client_factory=core.make_client) -> int:
     for w in warnings:
         print(f"::warning::{w}")
     if getattr(args, "split", False):
-        # a file of 2 GB or more cannot be a Release asset: cut it into parts (name.part1.ext ...)
-        for_github = split_large(for_github)
+        # a file of 2 GB or more cannot be a Release asset: cut it into RAR parts (name.part1.rar ...)
+        for_github = split_large(for_github, use_rar=True)
     for path in for_github:
         # same name already in the release -> retry with the link number in front
         if gh("release", "upload", args.tag, path, *_repo_args(), check=False).returncode != 0:
