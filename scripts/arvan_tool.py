@@ -55,10 +55,43 @@ def public_url(key):
     return f"{env('ARVAN_ENDPOINT').rstrip('/')}/{bucket()}/{urllib.parse.quote(key, safe='/')}"
 
 
+_DIAG_DONE = []
+
+
+def diag():
+    """Print safe hints (once) about why the bucket was not found."""
+    if _DIAG_DONE:
+        return
+    _DIAG_DONE.append(1)
+    raw_b = os.environ.get("ARVAN_BUCKET") or ""
+    raw_e = os.environ.get("ARVAN_ENDPOINT") or ""
+    b, ep = raw_b.strip(), raw_e.strip()
+    host = urllib.parse.urlparse(ep).netloc
+    print("::warning::[diag] bucket_len=%d edge_space=%s has_upper=%s has_slash=%s"
+          % (len(b), raw_b != b, b != b.lower(), "/" in b))
+    print("::warning::[diag] endpoint_edge_space=%s scheme_ok=%s host_has_bucket_prefix=%s"
+          % (raw_e != ep, ep.startswith(("http://", "https://")),
+             bool(b) and host.startswith(b + ".")))
+    try:
+        names = [x["Name"] for x in s3_client().list_buckets().get("Buckets", [])]
+        shown = ["<ARVAN_BUCKET>" if n == b else n for n in names]
+        print("::warning::[diag] buckets visible to these keys on this endpoint (%d): %s"
+              % (len(names), ", ".join(shown) or "none"))
+        if b and b not in names:
+            print("::warning::[diag] ARVAN_BUCKET is NOT among them -> wrong name, "
+                  "wrong endpoint/region, or keys of another account/project")
+    except Exception as e:  # noqa: BLE001
+        print("::warning::[diag] list_buckets failed: " + (
+            f"{e.response.get('Error', {}).get('Code', '')}"
+            if isinstance(e, ClientError) else str(e)[:120]))
+
+
 def err_text(e):
     if isinstance(e, ClientError):
         c = e.response.get("Error", {})
-        return f"{c.get('Code', '')}: {c.get('Message', str(e))}"
+        if c.get("Code") == "NoSuchBucket":
+            diag()
+        return f"{c.get('Code', '')}: {c.get('Message') or 'bucket not found - see [diag] warnings above'}"
     return str(e)
 
 
