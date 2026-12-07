@@ -206,6 +206,21 @@ jobs:
             hls_download
           else
             CD_NAME=$(echo "$HEADERS" | grep -i "^content-disposition:" | tail -1 | sed -n 's/.*filename="\{0,1\}\([^"'"'"';]*\)"\{0,1\}.*/\1/p' | tr -d '\r' || true)
+            # No Content-Disposition header: some links (S3 style) carry the name in the link itself
+            if [ -z "$CD_NAME" ]; then
+              CD_NAME=$(python3 - "$URL" <<'PY'
+          import re, sys, urllib.parse as u
+          q = u.parse_qs(u.urlsplit(sys.argv[1]).query)
+          v = (q.get("response-content-disposition") or [""])[0]
+          m = re.search(r"filename\*\s*=\s*(?:[^']*'[^']*')?([^;]+)", v, re.I)
+          if m:
+              print(u.unquote(m.group(1).strip().strip('"')))
+          else:
+              m = re.search(r'filename\s*=\s*"?([^";]+)"?', v, re.I)
+              print(m.group(1).strip() if m else "")
+          PY
+              ) || CD_NAME=""
+            fi
             if [ -n "$CD_NAME" ]; then
               ORIGINAL_NAME="$CD_NAME"
             else
