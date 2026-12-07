@@ -15,6 +15,11 @@ import time
 import traceback
 from urllib.parse import urlparse, parse_qs
 
+try:
+    from jnius import PythonJavaClass, java_method
+except Exception:  # not running on Android
+    PythonJavaClass = None
+
 UA = ("Mozilla/5.0 (Linux; Android 13; M2101K6G Build/TKQ1.221013.002) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Version/4.0 Chrome/158.0.8127.46 Mobile Safari/537.36")
 REPO = "redi2213/yt-downloader"
@@ -38,6 +43,42 @@ SKIP_HOSTS = ("dlpsgame.com", "downloadgameps3.com", "downloadgamepsp.org", "dlx
 ATTR_RE = re.compile(r"([\w:-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", re.S)
 A_RE = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.I | re.S)
 TAG_RE = re.compile(r"<[^>]+>")
+
+
+W = {"web": None, "keep": [], "watch": None, "err": None, "title": "", "ua": ""}
+WV = {}               # host -> {"cookie", "ua"}: Cloudflare cookie made by this phone's WebView
+CF = {"need": None}   # (host, url) when a middle page was blocked by Cloudflare
+
+if PythonJavaClass is not None:
+    class _Run(PythonJavaClass):
+        __javainterfaces__ = ["java/lang/Runnable"]
+        __javacontext__ = "app"
+
+        def __init__(self, fn):
+            super().__init__()
+            self.fn = fn
+
+        @java_method("()V")
+        def run(self):
+            try:
+                self.fn()
+            except Exception:
+                W["err"] = traceback.format_exc()
+
+    class _Value(PythonJavaClass):
+        __javainterfaces__ = ["android/webkit/ValueCallback"]
+        __javacontext__ = "app"
+
+        def __init__(self, fn):
+            super().__init__()
+            self.fn = fn
+
+        @java_method("(Ljava/lang/Object;)V")
+        def onReceiveValue(self, value):
+            try:
+                self.fn(value)
+            except Exception:
+                W["err"] = traceback.format_exc()
 
 
 class Fail(Exception):
@@ -312,9 +353,13 @@ def _fetch(url, log, cache):
     for attempt in (1, 2):
         h = dict(hdr)
         if use_cookie:
-            if host not in cache:
-                cache[host] = _export_cookie(host, log)
-            ex = cache[host]
+            ex = WV.get(host)
+            if ex:
+                log.append("  using the cookie made by the phone's browser view")
+            else:
+                if host not in cache:
+                    cache[host] = _export_cookie(host, log)
+                ex = cache[host]
             if ex.get("cookie"):
                 h["Cookie"] = ex["cookie"]
                 if ex.get("ua"):
@@ -326,9 +371,11 @@ def _fetch(url, log, cache):
                 raise Fail("%s: HTTP %s" % (host, code))
             return text
         if use_cookie:
-            raise Fail("Cloudflare check on %s again: open https://%s/ in the Browser, pass the check, wait for the page, "
-                       "then Export cookies > Full page export, and run again (cookie is tied to this phone's IP and browser)"
-                       % (host, host))
+            WV.pop(host, None)
+            CF["need"] = (host, url)
+            raise Fail("Cloudflare check on %s again: the cookie is old or tied to another IP/browser. "
+                       "Use \"Refresh Cloudflare cookie + get links\" (browser view), or Export cookies > Full page export"
+                       % host)
         use_cookie = True
         log.append("  Cloudflare check on %s: retrying with the export cookie" % host)
     raise Fail("Cannot read " + url)
@@ -427,11 +474,13 @@ def build(host):
     except Exception:
         pass
     host.button("Get links (this phone)", lambda: host.show(run, url.text.strip()))
+    host.button("Refresh Cloudflare cookie + get links",
+                lambda: host.show(cf_screen, url.text.strip(), "downloadgameps3.net", "https://downloadgameps3.net/"))
     host.status()
     host.back_button("Back")
 
 
-def run(host, page):
+def run(host, page, retried=False):
     host.title("Getting the links")
     host.status()
     host.set_status("Reading the game page and the middle pages... (about 10-30 seconds)")
@@ -439,6 +488,7 @@ def run(host, page):
 
     def work():
         result, error = None, ""
+        CF["need"] = None
         try:
             result = collect(page, log)
         except Exception as e:
@@ -446,17 +496,197 @@ def run(host, page):
             if not isinstance(e, Fail):
                 log.append(traceback.format_exc())
         report = _report(host, page, log, result, error)
-        return {"result": result, "error": error, "report": report, "saved": _save(host, report)}
+        return {"result": result, "error": error, "report": report, "saved": _save(host, report),
+                "cf": CF["need"]}
 
     def done(data, err):
         if err or not data:
             host.replace(show_error, "Plugin crashed: %s" % err, "\n".join(log), "not saved")
+        elif data.get("cf") and not retried and PythonJavaClass is not None:
+            host.replace(cf_screen, page, data["cf"][0], data["cf"][1])
         elif data["error"]:
             host.replace(show_error, data["error"], data["report"], data["saved"])
         else:
             host.replace(show_results, data["result"], data["report"], data["saved"])
 
     host.background(work, done=done)
+    host.back_button("Back")
+
+
+def _keep(obj):
+    W["keep"].append(obj)          # Java calls these later: keep them alive
+    del W["keep"][:-30]
+
+
+def _ui(fn):
+    from jnius import autoclass
+    activity = autoclass("org.kivy.android.PythonActivity").mActivity
+    runner = _Run(fn)
+    _keep(runner)
+    activity.runOnUiThread(runner)
+
+
+def _top_px(anchor):
+    from kivy.core.window import Window
+    try:
+        _x, y = anchor.to_window(anchor.x, anchor.y)
+        top = int(Window.height - y) + 4
+        if 80 < top < Window.height * 0.7:
+            return top
+    except Exception:
+        pass
+    return int(Window.height * 0.30)
+
+
+def _close_web():
+    wv, W["web"] = W["web"], None
+    if wv is None:
+        return
+
+    def kill():
+        try:
+            from jnius import cast
+            parent = wv.getParent()
+            if parent is not None:
+                cast("android.view.ViewGroup", parent).removeView(wv)
+        except Exception:
+            pass
+        try:
+            wv.destroy()
+        except Exception:
+            pass
+    try:
+        _ui(kill)
+    except Exception:
+        pass
+
+
+def _watch(host):
+    from kivy.clock import Clock
+    if W["watch"] is not None:
+        try:
+            W["watch"].cancel()
+        except Exception:
+            pass
+    epoch = host._epoch
+
+    def check(dt):
+        if W["web"] is None:
+            return False
+        if host._epoch != epoch:
+            _close_web()
+            return False
+    W["watch"] = Clock.schedule_interval(check, 0.4)
+
+
+def _open_web(host, anchor, url, cf_host):
+    from kivy.core.window import Window
+    a = host.android()
+    _close_web()
+    top = _top_px(anchor)
+    height = max(200, int(Window.height) - top)
+    WebView = a.autoclass("android.webkit.WebView")
+    WebViewClient = a.autoclass("android.webkit.WebViewClient")
+    CookieManager = a.autoclass("android.webkit.CookieManager")
+    LP = a.autoclass("android.widget.FrameLayout$LayoutParams")
+    activity = a.activity
+
+    def make():
+        wv = WebView(activity)
+        st = wv.getSettings()
+        st.setJavaScriptEnabled(True)
+        st.setDomStorageEnabled(True)
+        agent = str(st.getUserAgentString() or "").replace("; wv", "").replace("Version/4.0 ", "")
+        st.setUserAgentString(agent)
+        W["ua"] = agent
+        cm = CookieManager.getInstance()
+        cm.setAcceptCookie(True)
+        try:
+            cm.setAcceptThirdPartyCookies(wv, True)
+        except Exception:
+            pass
+        try:   # drop an old Cloudflare cookie so a fresh check is made
+            cm.setCookie("https://" + cf_host + "/", "cf_clearance=; Max-Age=0; Path=/")
+            cm.flush()
+        except Exception:
+            pass
+        wv.setWebViewClient(WebViewClient())
+        params = LP(-1, height, 48)
+        params.topMargin = top
+        activity.addContentView(wv, params)
+        wv.loadUrl(url)
+        W["web"] = wv
+
+    _ui(make)
+
+
+def _eval_title():
+    wv = W["web"]
+    if wv is None:
+        return
+
+    def got(raw):
+        W["title"] = str(raw or "").strip('"').lower()
+    cb = _Value(got)
+    _keep(cb)
+    _ui(lambda: wv.evaluateJavascript("document.title", cb))
+
+
+def cf_screen(host, page, cf_host, cf_url):
+    """Opens the Cloudflare page in a real browser view of the app, waits until the check is
+    passed, keeps the cookie and runs the link search again."""
+    if PythonJavaClass is None or host.android() is None:
+        host.title("Not available")
+        host.text("The browser view needs the Android WebView, so it only works on the phone.")
+        host.back_button("Back")
+        return
+    W["title"] = ""
+    st = {"t0": time.time(), "done": False}
+    host.title("Cloudflare check")
+    host.status()
+    host.set_status("Passing the check in a browser view... (up to 90 s). If a checkbox shows, tap it.")
+
+    def cancel():
+        st["done"] = True
+        _close_web()
+        host.back()
+    anchor = host.back_button("Back (cancel)", to=cancel)
+    _watch(host)
+    host.after(0.4, lambda: _open_web(host, anchor, cf_url, cf_host))
+
+    def tick():
+        if W["err"]:
+            host.set_status("Browser error: " + W["err"].strip().splitlines()[-1][:110])
+            W["err"] = None
+        if st["done"] or W["web"] is None:
+            return
+        el = time.time() - st["t0"]
+        try:
+            cm = host.android().autoclass("android.webkit.CookieManager").getInstance()
+            ck = str(cm.getCookie("https://" + cf_host + "/") or "")
+        except Exception:
+            ck = ""
+        _eval_title()
+        title = W["title"]
+        if el > 3 and "cf_clearance=" in ck and title and "just a moment" not in title:
+            st["done"] = True
+            WV[cf_host] = {"cookie": ck, "ua": W["ua"]}
+            host.set_status("Check passed. Trying the links again...")
+            host.after(0.3, lambda: host.replace(run, page, True))
+        elif el > 90:
+            st["done"] = True
+            _close_web()
+            host.replace(cf_failed, page, cf_host, cf_url)
+        else:
+            host.set_status("Waiting for the check... %d s. Tap the checkbox if it shows." % el)
+    host.every(2.0, tick)
+
+
+def cf_failed(host, page, cf_host, cf_url):
+    host.title("Cloudflare check not passed")
+    host.text("The check did not finish in 90 seconds. Try again (a VPN on/off change can help), "
+              "or make a Full page export in the Browser.")
+    host.button("Try again", lambda: host.replace(cf_screen, page, cf_host, cf_url))
     host.back_button("Back")
 
 
