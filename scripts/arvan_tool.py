@@ -9,8 +9,10 @@ Subcommands
   delete          delete keys
   rename          rename one key (copy + delete)
 
-Secrets come from the environment: ARVAN_ACCESS_KEY, ARVAN_SECRET_KEY,
-ARVAN_BUCKET, ARVAN_ENDPOINT.  Files uploaded by the app go under PREFIX/.
+Secrets: the main bucket is ARVAN_ACCESS_KEY / ARVAN_SECRET_KEY / ARVAN_BUCKET / ARVAN_ENDPOINT,
+extra buckets are ARVAN_<n>_* (all read from ALL_SECRETS, like scripts/storage_core.py).
+--slot (or env SLOT) picks the bucket: main, 2, 3 ...; `list` also accepts "all" (every bucket).
+Files uploaded by the app go under PREFIX/.
 """
 import argparse
 import json
@@ -26,6 +28,8 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
+import storage_core as sc  # same folder (scripts/)
+
 PREFIX = "ytbridge"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
@@ -38,14 +42,45 @@ DEFAULTS = {
 }
 
 
+_SECRETS = {}
+_SLOT = ["main"]        # the bucket every helper below works on
+_REQUESTED = ["main"]   # what --slot asked for ("all" is only meaningful for list)
+
+
+def secrets():
+    if not _SECRETS:
+        _SECRETS.update(sc.load_secrets())
+    return _SECRETS
+
+
+def prefix(slot):
+    return "ARVAN" if slot == "main" else f"ARVAN_{slot}"
+
+
+def use_slot(slot):
+    _SLOT[0] = (slot or "main").strip() or "main"
+
+
+def raw_secret(name, strip=True):
+    """ARVAN_<SUFFIX> of the current bucket as stored in the secrets ('' when missing)."""
+    value = secrets().get(f"{prefix(_SLOT[0])}_{name[len('ARVAN_'):]}") or ""
+    return value.strip() if strip else value
+
+
 def env(name):
-    return (os.environ.get(name) or "").strip() or DEFAULTS.get(name, "")
+    if name.startswith("ARVAN_"):
+        value = raw_secret(name)
+        if _SLOT[0] == "main":
+            return value or DEFAULTS.get(name, "")
+        return value or (DEFAULTS["ARVAN_ENDPOINT"] if name == "ARVAN_ENDPOINT" else "")
+    return (os.environ.get(name) or "").strip()
 
 
 def s3_client():
     ep, ak, sk = env("ARVAN_ENDPOINT"), env("ARVAN_ACCESS_KEY"), env("ARVAN_SECRET_KEY")
     if not (ep and ak and sk and env("ARVAN_BUCKET")):
-        print("::error::Arvan secrets are missing (ARVAN_ACCESS_KEY / ARVAN_SECRET_KEY / ARVAN_BUCKET / ARVAN_ENDPOINT)")
+        print(f"::error::Arvan secrets are missing for bucket '{_SLOT[0]}' "
+              f"({prefix(_SLOT[0])}_ACCESS_KEY / _SECRET_KEY / _BUCKET / _ENDPOINT)")
         sys.exit(1)
     return boto3.client(
         "s3", endpoint_url=ep, aws_access_key_id=ak, aws_secret_access_key=sk,
@@ -62,16 +97,16 @@ def public_url(key):
     return f"{env('ARVAN_ENDPOINT').rstrip('/')}/{bucket()}/{urllib.parse.quote(key, safe='/')}"
 
 
-_DIAG_DONE = []
+_DIAG_DONE = set()
 
 
 def diag():
-    """Print safe hints (once) about why the bucket was not found."""
-    if _DIAG_DONE:
+    """Print safe hints (once per bucket) about why the bucket was not found."""
+    if _SLOT[0] in _DIAG_DONE:
         return
-    _DIAG_DONE.append(1)
-    raw_b = os.environ.get("ARVAN_BUCKET") or ""
-    raw_e = os.environ.get("ARVAN_ENDPOINT") or ""
+    _DIAG_DONE.add(_SLOT[0])
+    raw_b = raw_secret("ARVAN_BUCKET", strip=False)
+    raw_e = raw_secret("ARVAN_ENDPOINT", strip=False)
     b, ep = env("ARVAN_BUCKET"), env("ARVAN_ENDPOINT")
     host = urllib.parse.urlparse(ep).netloc
     # Spaced out so GitHub's secret masking does not turn it into ***.
@@ -128,7 +163,8 @@ def upload_one(s3, path):
     key = unique_key(s3, name)
     ctype = mimetypes.guess_type(name)[0] or "application/octet-stream"
     s3.upload_file(path, bucket(), key, ExtraArgs={"ContentType": ctype, "ACL": "public-read"})
-    return {"name": name, "key": key, "url": public_url(key), "size": os.path.getsize(path)}
+    return {"name": name, "key": key, "url": public_url(key), "size": os.path.getsize(path),
+            "slot": _SLOT[0], "bucket": bucket()}
 
 
 def write_result(args, ok, failed):
@@ -236,7 +272,8 @@ def cmd_from_link(args):
 
 
 # ------------------------------------------------------------------------- list
-def cmd_list(args):
+def list_bucket():
+    """Every object of the current bucket (tagged with its slot and bucket name)."""
     s3 = s3_client()
     objs, token = [], None
     while True:
@@ -247,36 +284,74 @@ def cmd_list(args):
         for o in resp.get("Contents", []):
             if o["Key"].endswith("/"):
                 continue
-            objs.append({"key": o["Key"], "size": o["Size"],
-                         "modified": o["LastModified"].isoformat(), "url": public_url(o["Key"])})
+            objs.append({"key": o["Key"], "size": o["Size"], "modified": o["LastModified"].isoformat(),
+                         "url": public_url(o["Key"]), "slot": _SLOT[0], "bucket": bucket()})
         if resp.get("IsTruncated"):
             token = resp.get("NextContinuationToken")
         else:
             break
+    return objs
+
+
+def cmd_list(args):
+    if _REQUESTED[0] == "all":
+        slots = [b.id for b in sc.discover_buckets(secrets())]
+        if not slots:
+            print("::error::no Arvan bucket is configured (ARVAN_* secrets)")
+            return 1
+    else:
+        slots = [_SLOT[0]]
+    objs, summary = [], []
+    for slot in slots:
+        use_slot(slot)
+        try:
+            part = list_bucket()
+        except Exception as e:  # noqa: BLE001
+            if len(slots) == 1:
+                raise
+            print(f"::warning::bucket {slot}: {err_text(e)}")
+            summary.append({"id": slot, "bucket": bucket(), "count": 0, "total_size": 0,
+                            "error": err_text(e)[:150]})
+            continue
+        objs += part
+        summary.append({"id": slot, "bucket": bucket(), "count": len(part),
+                        "total_size": sum(o["size"] for o in part)})
     objs.sort(key=lambda x: x["modified"], reverse=True)
-    res = {"bucket": bucket(), "count": len(objs), "total_size": sum(o["size"] for o in objs),
-           "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "objects": objs}
+    res = {"bucket": ", ".join(s["bucket"] for s in summary), "count": len(objs),
+           "total_size": sum(o["size"] for o in objs),
+           "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+           "buckets": summary, "objects": objs}
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(res, f, ensure_ascii=False)
-    print(f"listed {len(objs)} objects, {res['total_size']} bytes")
+    print(f"listed {len(objs)} objects, {res['total_size']} bytes in {len(summary)} bucket(s)")
     return 0
 
 
 # ----------------------------------------------------------------------- delete
 def cmd_delete(args):
-    keys = json.loads(env("KEYS") or "[]")
-    if not keys:
+    """KEYS = JSON list of keys (current bucket) or of {"slot": ..., "key": ...} objects."""
+    items = json.loads(env("KEYS") or "[]")
+    if not items:
         print("::error::no keys given")
         return 1
-    s3 = s3_client()
-    ok, failed = [], []
-    for k in keys:
+    default = _SLOT[0]
+    clients, ok, failed = {}, [], []
+    for it in items:
+        if isinstance(it, dict):
+            slot, k = (it.get("slot") or default), it.get("key")
+        else:
+            slot, k = default, it
+        if not k:
+            continue
         try:
-            s3.delete_object(Bucket=bucket(), Key=k)
-            ok.append({"name": k, "key": k})
-            print("deleted", k)
+            use_slot(slot)
+            if slot not in clients:
+                clients[slot] = s3_client()
+            clients[slot].delete_object(Bucket=bucket(), Key=k)
+            ok.append({"name": k, "key": k, "slot": slot})
+            print("deleted", k, f"({slot})")
         except Exception as e:  # noqa: BLE001
-            failed.append({"name": k, "error": err_text(e)})
+            failed.append({"name": k, "slot": slot, "error": err_text(e)})
     return write_result(args, ok, failed)
 
 
@@ -313,8 +388,11 @@ def main():
         sp = sub.add_parser(name)
         sp.add_argument("--out", required=True)
         sp.add_argument("--notes")
+        sp.add_argument("--slot", default="")
         sp.set_defaults(fn=fn)
     a = p.parse_args()
+    _REQUESTED[0] = (a.slot or os.environ.get("SLOT") or "main").strip() or "main"
+    use_slot("main" if _REQUESTED[0] == "all" else _REQUESTED[0])
     try:
         sys.exit(a.fn(a))
     except (BotoCoreError, ClientError) as e:

@@ -2,6 +2,10 @@
 screens/navigator.py: Navigator(ArvanController). Keeps the screen state in ``_arvan_*``."""
 
 
+def _del_item(o):
+    return {"slot": o.get("slot") or "main", "key": o["key"]}
+
+
 class ArvanController:
     # -- the file list of the whole bucket ---------------------------------------
     def refresh_arvan_in_background(self):
@@ -36,7 +40,7 @@ class ArvanController:
             on_done(res)
 
         arvan_service.start_delete(
-            [o["key"] for o in objs], on_status=None,
+            [_del_item(o) for o in objs], on_status=None,
             on_complete=lambda res: self.schedule(lambda: finished(res)))
 
     def show_arvan_files(self, refresh=False):
@@ -67,11 +71,23 @@ class ArvanController:
     def _render_arvan(self):
         from screens import arvan as arvan_screen
         data = self._arvan_data
-        keys = {o["key"] for o in arvan_screen.objects_of(data)}
+        keys = {arvan_screen.oid(o) for o in arvan_screen.objects_of(data)}
         sel = getattr(self, "_arvan_sel", None) or set()
         self._arvan_sel = {k for k in sel if k in keys}
+        flt = getattr(self, "_arvan_filter", "")
+        if flt not in arvan_screen.bucket_ids_of(data):
+            flt = self._arvan_filter = ""
         arvan_screen.build_list(self, data, page=getattr(self, "_arvan_page", 0),
-                                selected=self._arvan_sel, note=getattr(self, "_arvan_note", ""))
+                                selected=self._arvan_sel, note=getattr(self, "_arvan_note", ""), flt=flt)
+
+    def cycle_arvan_filter(self):
+        """All buckets -> bucket 1 -> bucket 2 ... -> all buckets (the 'Show:' button)."""
+        from screens import arvan as arvan_screen
+        order = [""] + arvan_screen.bucket_ids_of(self._arvan_data)
+        cur = getattr(self, "_arvan_filter", "")
+        self._arvan_filter = order[(order.index(cur) + 1) % len(order)] if cur in order else ""
+        self._arvan_page = 0
+        self._render_arvan()
 
     def show_arvan_page(self, page):
         self._arvan_page = max(0, page)
@@ -86,7 +102,7 @@ class ArvanController:
         from services import arvan_service
         self.show_working(f"Deleting {len(objs)} file(s) from Arvan...", job=None)
         arvan_service.start_delete(
-            [o["key"] for o in objs], on_status=self.set_status,
+            [_del_item(o) for o in objs], on_status=self.set_status,
             on_complete=lambda res: self.schedule(lambda: self._after_arvan_change(res, "delete")))
 
     def show_arvan_rename(self, obj):
@@ -102,7 +118,7 @@ class ArvanController:
         new_key = new_name if "/" in new_name else (old.rsplit("/", 1)[0] + "/" + new_name if "/" in old else new_name)
         self.show_working("Renaming on Arvan...", job=None)
         arvan_service.start_rename(
-            old, new_key, on_status=self.set_status,
+            old, new_key, on_status=self.set_status, slot=obj.get("slot") or "main",
             on_complete=lambda res: self.schedule(lambda: self._after_arvan_change(res, "rename")))
 
     def _after_arvan_change(self, res, action):

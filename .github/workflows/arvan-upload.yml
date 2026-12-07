@@ -8,6 +8,11 @@ on:
         description: 'JSON list of release assets: [{"asset_id":123,"name":"file.mp4"}]'
         required: true
         type: string
+      slot:
+        description: 'Bucket id to upload to (main, 2, 3 ...; empty = main)'
+        required: false
+        default: ''
+        type: string
       job_id:
         description: 'Unique id the app puts in the run name (set by the app)'
         required: false
@@ -49,10 +54,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           ITEMS: ${{ inputs.items }}
-          ARVAN_ACCESS_KEY: ${{ secrets.ARVAN_ACCESS_KEY }}
-          ARVAN_SECRET_KEY: ${{ secrets.ARVAN_SECRET_KEY }}
-          ARVAN_BUCKET: ${{ secrets.ARVAN_BUCKET }}
-          ARVAN_ENDPOINT: ${{ secrets.ARVAN_ENDPOINT }}
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+          SLOT: ${{ inputs.slot }}
         run: python3 _repo/scripts/arvan_tool.py upload-release --out result.json --notes notes.md
 
       - name: Publish the result as a release

@@ -31,24 +31,76 @@ def _when(iso):
         return str(iso)[:16].replace("T", " ")
 
 
-def objects_of(data):
-    return list((data or {}).get("objects") or [])
+def slot_of(obj):
+    """Id of the bucket a file lives in ('main', '2', ...; old lists have no slot = main)."""
+    return str(obj.get("slot") or "main")
 
 
-def build_list(nav, data, page=0, selected=None, note=""):
+def oid(obj):
+    """Identity of a file across buckets (the same key can exist in two buckets)."""
+    return f"{slot_of(obj)}:{obj['key']}"
+
+
+def objects_of(data, flt=""):
+    objs = list((data or {}).get("objects") or [])
+    return [o for o in objs if slot_of(o) == flt] if flt else objs
+
+
+def buckets_of(data):
+    return [b for b in ((data or {}).get("buckets") or []) if isinstance(b, dict)]
+
+
+def bucket_ids_of(data):
+    return [str(b.get("id") or "main") for b in buckets_of(data)]
+
+
+def bucket_name(data, slot):
+    for b in buckets_of(data):
+        if str(b.get("id") or "main") == slot:
+            return b.get("bucket") or slot
+    return slot
+
+
+def _where(obj):
+    return f"{obj['bucket']}  ·  " if obj.get("bucket") else ""
+
+
+def _tag(obj):
+    return f"  ({obj['bucket']})" if obj.get("bucket") else ""
+
+
+def build_list(nav, data, page=0, selected=None, note="", flt=""):
     """Same handling as the Release History: tap a file = select it, hold it = its menu; the bar
     at the bottom (Select all / Clear / Copy links / Download / Delete) shows while files are
     selected. ``selected`` is the set of selected object keys (kept by the navigator across pages)."""
     nav.clear()
     selected = selected if selected is not None else set()
-    objs = objects_of(data)
+    objs = objects_of(data, flt)
     last_page = max(0, (len(objs) - 1) // PAGE_SIZE) if objs else 0
     page = max(0, min(page, last_page))
     shown = objs[page * PAGE_SIZE:(page + 1) * PAGE_SIZE]
 
     nav.add(Label(text=f"Arvan files - page {page + 1}", size_hint_y=None, height=BTN_H))
-    nav.add(wrapped_label(f"{len(objs)} files, {fmt.fmt_bytes(data.get('total_size', 0))} in the bucket "
-                          f"{data.get('bucket', '')}\nList read: {_when(data.get('generated', ''))}"))
+    bks = buckets_of(data)
+    multi = len(bks) > 1
+    if bks:
+        lines = []
+        for b in bks:
+            label = b.get("bucket") or b.get("id")
+            if b.get("error"):
+                lines.append(f"{label}: could not be read - {b['error']}")
+            else:
+                lines.append(f"{label}: {b.get('count', 0)} files, {fmt.fmt_bytes(b.get('total_size', 0))}")
+        summary = "\n".join(lines)
+    else:
+        summary = (f"{len(objs)} files, {fmt.fmt_bytes(data.get('total_size', 0))} in the bucket "
+                   f"{data.get('bucket', '')}")
+    nav.add(wrapped_label(f"{summary}\nList read: {_when(data.get('generated', ''))}"))
+    if multi:
+        shown_name = bucket_name(data, flt) if flt else "all buckets"
+        flt_btn = Button(text=f"Show: {shown_name}  (tap to change)", size_hint_y=None, height=BTN_H)
+        flt_btn.bind(on_press=lambda i: nav.cycle_arvan_filter())
+        nav.add(flt_btn)
     if note:
         nav.add(wrapped_label(note))
 
@@ -67,7 +119,7 @@ def build_list(nav, data, page=0, selected=None, note=""):
         info.text = status["text"] or f"Selected: {len(selected)} of {len(objs)}"
 
     def chosen():
-        picked = [o for o in objs if o["key"] in selected and o["key"] not in busy]
+        picked = [o for o in objs if oid(o) in selected and oid(o) not in busy]
         if not picked:
             info.text = "Tap a file to select it first"
         return picked
@@ -111,10 +163,10 @@ def build_list(nav, data, page=0, selected=None, note=""):
         if not picked:
             return
         for o in picked:
-            busy.add(o["key"])
-            selected.discard(o["key"])
-            if o["key"] in cards:
-                cards[o["key"]].rgba = _BUSY
+            busy.add(oid(o))
+            selected.discard(oid(o))
+            if oid(o) in cards:
+                cards[oid(o)].rgba = _BUSY
         status["pending"] += 1
         status["text"] = f"Deleting {len(picked)} file(s) from Arvan..."
         changed()
@@ -122,22 +174,22 @@ def build_list(nav, data, page=0, selected=None, note=""):
         def done(res):
             status["pending"] -= 1
             for o in picked:
-                busy.discard(o["key"])
+                busy.discard(oid(o))
             if res.get("ok"):
-                now = {o["key"] for o in objects_of(res["data"])}
-                gone = [o for o in picked if o["key"] not in now]
+                now = {oid(o) for o in objects_of(res["data"])}
+                gone = [o for o in picked if oid(o) not in now]
                 for o in gone:
-                    row = rows.pop(o["key"], None)
+                    row = rows.pop(oid(o), None)
                     if row is not None and row.parent is not None:
                         row.parent.remove_widget(row)
                 for o in picked:
-                    if o["key"] in now and o["key"] in cards:
-                        cards[o["key"]].rgba = CARD
+                    if oid(o) in now and oid(o) in cards:
+                        cards[oid(o)].rgba = CARD
                 status["text"] = f"Deleted {len(gone)}/{len(picked)} file(s)"
             else:
                 for o in picked:
-                    if o["key"] in cards:
-                        cards[o["key"]].rgba = CARD
+                    if oid(o) in cards:
+                        cards[oid(o)].rgba = CARD
                 status["text"] = str(res.get("error", "Delete failed"))[:90]
             Clock.schedule_once(lambda dt: end_status(), 5)
             changed()
@@ -170,7 +222,7 @@ def build_list(nav, data, page=0, selected=None, note=""):
 
     def select_page(value):
         for o in (shown if value else objs):
-            set_selected(o["key"], value)
+            set_selected(oid(o), value)
         changed()
 
     def make_sel_footer():
@@ -221,18 +273,19 @@ def build_list(nav, data, page=0, selected=None, note=""):
         changed()
 
     def on_hold(obj):
-        if obj["key"] not in busy:
+        if oid(obj) not in busy:
             nav.show_arvan_item_menu(obj)
 
     inner_width = content_width() - 2 * dp(8)
     text_w = (inner_width - dp(16)) * 0.78
 
     def make_card(obj):
-        key = obj["key"]
-        meta = f"{_when(obj.get('modified', ''))}  ·  {fmt.fmt_bytes(obj.get('size', 0))}"
-        height = max(BTN_H, wrapped_label_height(f"{key}\n{meta}", extra_padding=dp(14), width=text_w))
+        key = oid(obj)
+        name = obj["key"]
+        meta = f"{_where(obj) if multi else ''}{_when(obj.get('modified', ''))}  ·  {fmt.fmt_bytes(obj.get('size', 0))}"
+        height = max(BTN_H, wrapped_label_height(f"{name}\n{meta}", extra_padding=dp(14), width=text_w))
         # [color]/[size] markup must not go through the Persian layer: shape the pieces here
-        key_s = fa_text(key, text_w) if i18n.is_fa() else key
+        key_s = fa_text(name, text_w) if i18n.is_fa() else name
         markup = f"{escape_markup(key_s)}\n[size=13sp][color=999999]{escape_markup(meta)}[/color][/size]"
         row = card_box([height])
         cards[key] = paint_card(row, _BUSY if key in busy else (CARD_ON if key in selected else CARD))
@@ -255,12 +308,12 @@ def build_list(nav, data, page=0, selected=None, note=""):
         return row
 
     if not objs:
-        nav.add(Label(text="The bucket is empty", size_hint_y=None, height=BTN_H))
+        nav.add(Label(text="No files here", size_hint_y=None, height=BTN_H))
     else:
         nav.add(wrapped_label("Tap a file to select it  -  hold a file to open its menu", halign="center"))
     for obj in shown:
-        rows[obj["key"]] = make_card(obj)
-        nav.add(rows[obj["key"]])
+        rows[oid(obj)] = make_card(obj)
+        nav.add(rows[oid(obj)])
 
     footer = BoxLayout(orientation="horizontal", size_hint_y=None, height=BTN_H, spacing=GAP)
     footer.add_widget(back_button(nav, to=nav.show_live_history))
@@ -280,7 +333,7 @@ def build_list(nav, data, page=0, selected=None, note=""):
 def build_item_menu(nav, obj):
     """Everything you can do with ONE Arvan file (opened by holding its card)."""
     nav.clear()
-    nav.add(wrapped_label(f"{obj['key']}\n{_when(obj.get('modified', ''))}  ·  {fmt.fmt_bytes(obj.get('size', 0))}"))
+    nav.add(wrapped_label(f"{obj['key']}\n{_where(obj)}{_when(obj.get('modified', ''))}  ·  {fmt.fmt_bytes(obj.get('size', 0))}"))
     nav.add(TextInput(text=obj["url"], readonly=True, multiline=False, size_hint_y=None, height=SMALL_BTN_H))
     status = Label(text="", size_hint_y=None, height=0, halign="center", valign="middle")
     status.text_size = (content_width(), None)
@@ -314,7 +367,7 @@ def build_item_menu(nav, obj):
 
 def build_delete_confirm(nav, objs):
     nav.clear()
-    names = "\n".join(o["key"] for o in objs[:6]) + (f"\n... and {len(objs) - 6} more" if len(objs) > 6 else "")
+    names = "\n".join(o["key"] + _tag(o) for o in objs[:6]) + (f"\n... and {len(objs) - 6} more" if len(objs) > 6 else "")
     nav.add(wrapped_label(f"Delete {len(objs)} file(s) from Arvan?\n{names}\nThis cannot be undone."))
     yes = Button(text=f"Yes, delete {len(objs)}", size_hint_y=None, height=BTN_H, background_color=_DANGER)
     yes.bind(on_press=lambda i: nav.start_arvan_delete(objs))

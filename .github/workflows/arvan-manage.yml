@@ -30,6 +30,11 @@ on:
         required: false
         default: ''
         type: string
+      slot:
+        description: 'delete/rename: bucket id (main, 2, 3 ...); list always reads every bucket'
+        required: false
+        default: 'main'
+        type: string
       run_title:
         description: 'Set by the app (unused)'
         required: false
@@ -53,10 +58,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      ARVAN_ACCESS_KEY: ${{ secrets.ARVAN_ACCESS_KEY }}
-      ARVAN_SECRET_KEY: ${{ secrets.ARVAN_SECRET_KEY }}
-      ARVAN_BUCKET: ${{ secrets.ARVAN_BUCKET }}
-      ARVAN_ENDPOINT: ${{ secrets.ARVAN_ENDPOINT }}
+      ALL_SECRETS: ${{ toJSON(secrets) }}
+      SLOT: ${{ inputs.slot }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,9 +82,9 @@ jobs:
           NEW_KEY: ${{ inputs.new_key }}
         run: python3 _repo/scripts/arvan_tool.py rename --out action-result.json
 
-      - name: List the whole bucket
+      - name: List every bucket
         if: ${{ !cancelled() }}
-        run: python3 _repo/scripts/arvan_tool.py list --out arvan-list.json
+        run: python3 _repo/scripts/arvan_tool.py list --slot all --out arvan-list.json
 
       - name: Publish the list (release arvan-index, overwritten each time)
         if: ${{ !cancelled() }}

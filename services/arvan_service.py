@@ -12,6 +12,7 @@ import json
 import time
 import uuid
 
+from api import storage_prefs
 from api.github import client, releases, workflows
 from api.github.auth import auth_headers
 from core.async_utils import run_in_background
@@ -24,6 +25,7 @@ INDEX_TAG = "arvan-index"
 INDEX_ASSET = "arvan-list.json"
 _TOKEN_ERROR = "GitHub token invalid or expired. Update it and retry."
 _SECRETS_HINT = "Check that the ARVAN_* secrets are set in the repository."
+_LIST_ALL = {"slot": "all"}   # the list always reads every configured bucket
 
 
 def read_index():
@@ -61,20 +63,21 @@ def _background_thread(on_complete):
     if not data:
         return
     _emit(on_complete, {"ok": True, "data": data, "cached": True})
-    _manage_thread("list", {}, None, on_complete)
+    _manage_thread("list", dict(_LIST_ALL), None, on_complete)
 
 
 def start_refresh(on_status=None, on_complete=None):
-    run_in_background(_manage_thread, "list", {}, on_status, on_complete)
+    run_in_background(_manage_thread, "list", dict(_LIST_ALL), on_status, on_complete)
 
 
-def start_delete(keys, on_status=None, on_complete=None):
-    run_in_background(_manage_thread, "delete", {"keys": json.dumps(list(keys), ensure_ascii=False)},
+def start_delete(items, on_status=None, on_complete=None):
+    """``items``: object keys, or {"slot": bucket id, "key": object key} dicts (any bucket)."""
+    run_in_background(_manage_thread, "delete", {"keys": json.dumps(list(items), ensure_ascii=False)},
                       on_status, on_complete)
 
 
-def start_rename(old_key, new_key, on_status=None, on_complete=None):
-    run_in_background(_manage_thread, "rename", {"old_key": old_key, "new_key": new_key},
+def start_rename(old_key, new_key, on_status=None, on_complete=None, slot="main"):
+    run_in_background(_manage_thread, "rename", {"old_key": old_key, "new_key": new_key, "slot": slot or "main"},
                       on_status, on_complete)
 
 
@@ -89,7 +92,7 @@ def _open_thread(on_status, on_complete):
     if data:
         _emit(on_complete, {"ok": True, "data": data, "cached": True})
         return
-    _manage_thread("list", {}, on_status, on_complete)
+    _manage_thread("list", dict(_LIST_ALL), on_status, on_complete)
 
 
 def _manage_thread(action, extra, on_status, on_complete):
@@ -135,13 +138,13 @@ def action_summary(data, action):
 
 
 # ------------------------------------------------------------ upload release files
-def start_upload(items, on_status=None, on_complete=None):
+def start_upload(items, on_status=None, on_complete=None, slot=None):
     """Uploads the given Release History items (files kept on GitHub) to Arvan.
     ``on_complete({"ok", "files": [{name, url, size}], "warn": [text], "error"})``."""
-    run_in_background(_upload_thread, items, on_status, on_complete)
+    run_in_background(_upload_thread, items, slot, on_status, on_complete)
 
 
-def _upload_thread(items, on_status, on_complete):
+def _upload_thread(items, slot, on_status, on_complete):
     try:
         payload = [{"asset_id": int(it["asset_id"]), "name": it["title"]}
                    for it in items if it.get("asset_id") is not None]
@@ -150,7 +153,7 @@ def _upload_thread(items, on_status, on_complete):
             return
         _emit(on_status, "Starting workflow...")
         inputs = {"items": json.dumps(payload, ensure_ascii=False), "job_id": uuid.uuid4().hex[:12],
-                  "run_title": "Arvan upload"}
+                  "run_title": "Arvan upload", "slot": slot or _active_slot()}
         run_id = workflows.dispatch_and_find_run(UPLOAD_WORKFLOW, inputs, attempts=40, delay=3)
         if run_id is None:
             _emit(on_complete, {"ok": False, "error": "Could not detect the workflow run. It may still be starting."})
@@ -174,3 +177,11 @@ def _upload_thread(items, on_status, on_complete):
 def _emit(callback, value):
     if callback:
         callback(value)
+
+
+def _active_slot():
+    """The bucket chosen in Settings > Storage (uploads go there); 'main' when none was chosen."""
+    try:
+        return storage_prefs.get_bucket() or "main"
+    except Exception:
+        return "main"
