@@ -349,6 +349,9 @@ def cmd_upload(args, client_factory=core.make_client) -> int:
     infos, warnings, for_github = _arvan_phase(files, mode, args.tag, client_factory)
     for w in warnings:
         print(f"::warning::{w}")
+    if getattr(args, "split", False):
+        # a file of 2 GB or more cannot be a Release asset: cut it into parts (name.part1.ext ...)
+        for_github = split_large(for_github)
     for path in for_github:
         # same name already in the release -> retry with the link number in front
         if gh("release", "upload", args.tag, path, *_repo_args(), check=False).returncode != 0:
@@ -406,6 +409,7 @@ def main(argv=None) -> int:
     b.add_argument("--tag", required=True)
     b.add_argument("--idx", default="1")
     b.add_argument("--meta-out", default="")
+    b.add_argument("--split", action="store_true", help="cut files of 2 GB or more into parts before the GitHub upload")
     q = sub.add_parser("quality")
     q.add_argument("--dir", default="")
     q.add_argument("--file", action="append", default=[])
