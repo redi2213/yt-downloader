@@ -283,7 +283,7 @@ jobs:
           TAG: ${{ needs.prepare.outputs.tag }}
           IDX: ${{ matrix.idx }}
         run: |
-          python3 _repo/scripts/storage_publish.py upload --dir release_asset --tag "$TAG" --idx "$IDX" --meta-out "meta/meta-$IDX.json"
+          python3 _repo/scripts/storage_publish.py upload --dir release_asset --tag "$TAG" --idx "$IDX" --meta-out "meta/meta-$IDX.json" --split
 
       - name: Keep the result (Arvan links and quality) for the final step
         if: ${{ !cancelled() }}
