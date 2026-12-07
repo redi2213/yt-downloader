@@ -31,8 +31,15 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 
 
+# Same defaults as scripts/storage_core.py (used when the Secret is empty/missing).
+DEFAULTS = {
+    "ARVAN_ENDPOINT": "https://s3.ir-thr-at1.arvanstorage.ir",
+    "ARVAN_BUCKET": "my-files-telegram",
+}
+
+
 def env(name):
-    return (os.environ.get(name) or "").strip()
+    return (os.environ.get(name) or "").strip() or DEFAULTS.get(name, "")
 
 
 def s3_client():
@@ -65,7 +72,7 @@ def diag():
     _DIAG_DONE.append(1)
     raw_b = os.environ.get("ARVAN_BUCKET") or ""
     raw_e = os.environ.get("ARVAN_ENDPOINT") or ""
-    b, ep = raw_b.strip(), raw_e.strip()
+    b, ep = env("ARVAN_BUCKET"), env("ARVAN_ENDPOINT")
     host = urllib.parse.urlparse(ep).netloc
     print("::warning::[diag] bucket_len=%d edge_space=%s has_upper=%s has_slash=%s"
           % (len(b), raw_b != b, b != b.lower(), "/" in b))
