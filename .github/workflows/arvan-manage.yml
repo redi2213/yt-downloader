@@ -57,9 +57,6 @@ jobs:
   manage:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    env:
-      ALL_SECRETS: ${{ toJSON(secrets) }}
-      SLOT: ${{ inputs.slot }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,6 +70,8 @@ jobs:
         if: ${{ inputs.action == 'delete' }}
         env:
           KEYS: ${{ inputs.keys }}
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+          SLOT: ${{ inputs.slot }}
         run: python3 _repo/scripts/arvan_tool.py delete --out action-result.json
 
       - name: Rename
@@ -80,10 +79,14 @@ jobs:
         env:
           OLD_KEY: ${{ inputs.old_key }}
           NEW_KEY: ${{ inputs.new_key }}
+          ALL_SECRETS: ${{ toJSON(secrets) }}
+          SLOT: ${{ inputs.slot }}
         run: python3 _repo/scripts/arvan_tool.py rename --out action-result.json
 
       - name: List every bucket
         if: ${{ !cancelled() }}
+        env:
+          ALL_SECRETS: ${{ toJSON(secrets) }}
         run: python3 _repo/scripts/arvan_tool.py list --slot all --out arvan-list.json
 
       - name: Publish the list (release arvan-index, overwritten each time)
