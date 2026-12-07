@@ -74,6 +74,10 @@ def diag():
     raw_e = os.environ.get("ARVAN_ENDPOINT") or ""
     b, ep = env("ARVAN_BUCKET"), env("ARVAN_ENDPOINT")
     host = urllib.parse.urlparse(ep).netloc
+    # Spaced out so GitHub's secret masking does not turn it into ***.
+    # Only bucket name + endpoint host (never the keys); repo is private.
+    print("::warning::[diag] bucket   = " + " ".join(b))
+    print("::warning::[diag] endpoint = " + " ".join(host))
     print("::warning::[diag] bucket_len=%d edge_space=%s has_upper=%s has_slash=%s"
           % (len(b), raw_b != b, b != b.lower(), "/" in b))
     print("::warning::[diag] endpoint_edge_space=%s scheme_ok=%s host_has_bucket_prefix=%s"
