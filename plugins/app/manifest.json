@@ -1,8 +1,8 @@
 {
  "api": 1,
- "app_version": "2.92",
- "built": "2026-12-08T13:08:15Z",
- "commit": "43761eeee1333139c04dff1457507e21eee02709",
+ "app_version": "2.93",
+ "built": "2026-12-08T13:22:04Z",
+ "commit": "f83a9ddee8206203c4a8738d11bb4b2588806246",
  "files": {
   "api/appearance_prefs.py": {
    "sha256": "5a1ca22f309d592632557729e9eea4b7ffcfe5bd88b917ce7e1d8e461591dfa5",
@@ -509,8 +509,8 @@
    "size": 2776
   },
   "services/arvan_service.py": {
-   "sha256": "3a6085d814c92cb58e302e01de80cfd54f89b0550befe2d504a9d59ed952bffb",
-   "size": 8007
+   "sha256": "59d56289860f8ec07ed470fd6f7aadf44f7396f99997e7a974ca43daf80d42f7",
+   "size": 7988
   },
   "services/auth_service.py": {
    "sha256": "72321981d21d2d33258752f7679a278c7045369bba8516a129e936e64ba6d792",
@@ -628,5 +628,5 @@
  "kind": "app",
  "native_api": 1,
  "schema": 1,
- "version": "20261208.130815-43761ee"
+ "version": "20261208.132204-f83a9dd"
 }
