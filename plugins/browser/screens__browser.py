@@ -41,6 +41,10 @@ def _open_app_tabs(nav, br, state):
     except Exception:
         browser_pages.open_tabs(nav)        # an older app without app tabs
         return
+    try:
+        getattr(mgr, "capture", lambda s: None)(shell)     # the page's picture for its card, before the view is hidden
+    except Exception:
+        pass
     br.hide()
     br.visible = True                       # only the flag: TabManager restores the page when this tab is opened again
     mgr.open_overlay()
