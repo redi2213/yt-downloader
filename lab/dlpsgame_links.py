@@ -421,7 +421,7 @@ def collect(page, log):
             password = password or pw
             note = note or err
         out.append({"title": g["title"], "rows": rows, "password": password, "note": note})
-    return {"title": title, "groups": out, "problems": problems,
+    return {"title": title, "groups": out, "problems": problems, "page": page, "meta": parse_meta(html),
             "count": sum(len(g["rows"]) for g in out)}
 
 
@@ -1063,6 +1063,7 @@ def show_typed(host, res, report, saved):
                 if ad:
                     btns.append(("Direct link", lambda u=u, hn=hn: host.show(direct_screen, hn, u)))
                 host.row(btns)
+    host.button("Add game (saved list)", lambda: _add_game(host, res))
     host.back_button("Back")
 
 
@@ -1443,7 +1444,7 @@ def direct_screen(host, hn, url):
         _close_web()
         if not found and st.get("dump"):
             _save_failed_dump(host, ad, st["dump"])
-        host.replace(direct_result, hn, found, err)
+        host.replace(direct_result, hn, found, err, url)
 
     def tick():
         if st["stop"]:
@@ -1493,7 +1494,23 @@ def direct_screen(host, hn, url):
     host.after(0.4, lambda: _open_web(host, anchor, url, _host(url), False))
 
 
-def direct_result(host, hn, found, err):
+def _upload_direct(host, direct, name, page_url):
+    """Send the direct link to the 'Upload File' workflow (file -> GitHub Release)."""
+    host.set_status("Starting the upload workflow...")
+
+    def work():
+        inp = {"file_url": direct, "run_title": (name or "game")[:60]}
+        if page_url:
+            inp["referer"] = page_url
+        return host.gh.dispatch("upload-file.yml", inp, ref="main")
+
+    def done(rid, err):
+        host.set_status(("Failed: %s" % err) if err else
+                        "Started (run %s). The file appears in Release History when it finishes." % rid)
+    host.background(work, done=done)
+
+
+def direct_result(host, hn, found, err, page_url=""):
     _close_web()
     host.title("%s: direct link" % hn)
     if not found:
@@ -1507,6 +1524,7 @@ def direct_result(host, hn, found, err):
     host.button("Copy direct link", lambda: (host.copy(direct), host.set_status("Copied")))
     host.button("Share direct link", lambda: host.share_text(direct))
     host.button("Open", lambda: host.open_url(direct))
+    host.button("Upload to GitHub", lambda: _upload_direct(host, direct, found.get("name") or hn, page_url))
     host.back_button("Back")
 
 
@@ -1529,6 +1547,24 @@ def show_error(host, msg, report, saved):
     host.button("Copy log", lambda: (host.copy(report), host.set_status("Log copied")))
     host.text("Last lines of the log:\n" + "\n".join(report.splitlines()[-12:]))
     host.back_button("Back")
+
+
+def _add_game(host, res):
+    """'Add game' button: put this game (with the links already taken) into the Saved games list."""
+    url = str(res.get("page") or "")
+    if not url:
+        host.set_status("This result has no page link. Run 'Get links' again, then add it.")
+        return
+    items = _saved(host)
+    if any(_skey(it.get("url")) == _skey(url) for it in items):
+        host.set_status("Already in the saved list.")
+        return
+    meta = dict(res.get("meta") or {})
+    meta.update({"url": url, "title": res.get("title") or "Game", "added": int(time.time()),
+                 "state": "links", "res": res})
+    items.append(meta)
+    host.store.set(SAVED_KEY, items)
+    host.set_status("Game added to the saved list (%d)." % len(items))
 
 
 def show_results(host, res, report, saved):
@@ -1564,4 +1600,5 @@ def show_results(host, res, report, saved):
             if _adapter(u) is not None:
                 btns.append(("Direct link", lambda u=u, hn=hn: host.show(direct_screen, hn, u)))
             host.row(btns)
+    host.button("Add game (saved list)", lambda: _add_game(host, res))
     host.back_button("Back")
