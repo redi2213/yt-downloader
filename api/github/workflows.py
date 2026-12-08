@@ -27,6 +27,13 @@ RUN_TITLE_INPUT = "run_title"
 # workflow adds to its run-name, so "Run again" can repeat the run (core/rerun.py)
 RERUN_INPUT = "rerun"
 
+# GitHub sometimes holds a freshly dispatched run until someone approves it on
+# the website ("workflow file may be malicious"): the run ends at once with this
+# conclusion and no job starts. The API cannot approve such a run, so the app
+# dispatches the same thing again (a new run is usually let through).
+APPROVAL_CONCLUSION = "action_required"
+AUTO_REDISPATCH = 2
+
 # Workflows that can keep their file on Arvan Cloud as well as (or instead of)
 # a GitHub Release. They all declare the two inputs below.
 STORAGE_WORKFLOWS = {
@@ -83,7 +90,7 @@ def get_run_id_after(workflow_file: str, dispatch_time: str, attempts: int = 10,
     return None
 
 
-def get_run_id_by_token(workflow_file: str, token: str, attempts: int = 12, delay: float = 1.5):
+def get_run_id_by_token(workflow_file: str, token: str, attempts: int = 12, delay: float = 1.5, skip=()):
     """Finds the run whose title (the workflow's ``run-name``) contains
     ``token``."""
     url = f"{API_BASE}/actions/workflows/{workflow_file}/runs?per_page=20"
@@ -99,7 +106,7 @@ def get_run_id_by_token(workflow_file: str, token: str, attempts: int = 12, dela
         runs = r.json().get("workflow_runs", [])
         for run in runs:
             title = f"{run.get('display_title') or ''} {run.get('name') or ''}"
-            if token in title:
+            if token in title and run["id"] not in skip:
                 return run["id"]
         time.sleep(delay)
     if last_error is not None:
@@ -165,7 +172,8 @@ def dispatch_and_find_run(workflow_file: str, inputs: dict, attempts: int = 12, 
     return _dispatch_and_find_run(workflow_file, inputs, attempts, delay, ref)
 
 
-def _dispatch_and_find_run(workflow_file: str, inputs: dict, attempts: int = 12, delay: float = 1.5, ref: str = None):
+def _dispatch_once(workflow_file: str, inputs: dict, attempts: int = 12, delay: float = 1.5, ref: str = None,
+                   skip=frozenset()):
     """Dispatches a workflow and returns the id of exactly that run (or None
     if it can't be found).
 
@@ -206,13 +214,58 @@ def _dispatch_and_find_run(workflow_file: str, inputs: dict, attempts: int = 12,
     # The title carries the token almost at once when the workflow has the new
     # run-name, so this search is short; the long search below only matters
     # for a workflow whose run-name doesn't show the token yet.
-    run_id = get_run_id_by_token(workflow_file, token, min(attempts, 10), min(delay, 1.5))
+    run_id = get_run_id_by_token(workflow_file, token, min(attempts, 10), min(delay, 1.5), skip=skip)
     if run_id is not None:
         _claimed_runs.add(run_id)
         return run_id
     # Workflow accepted the input but its run-name doesn't show it.
     with _legacy_lock:
         return _find_unclaimed_run_after(workflow_file, dispatch_time, attempts, delay)
+
+
+def _needs_approval(run_id, polls: int = 5, delay: float = 1.5) -> bool:
+    """True when GitHub holds the run for approval: it is completed at once
+    with ``action_required`` and no job ever starts. A run that is already
+    running (or a failed lookup) is never treated as held."""
+    url = f"{API_BASE}/actions/runs/{run_id}"
+    for _ in range(polls):
+        try:
+            data = client.get(url).json()
+        except Exception:
+            return False
+        status = data.get("status")
+        if status == "completed":
+            return data.get("conclusion") == APPROVAL_CONCLUSION
+        if status == "in_progress":
+            return False
+        time.sleep(delay)
+    return False
+
+
+def _dispatch_and_find_run(workflow_file: str, inputs: dict, attempts: int = 12, delay: float = 1.5, ref: str = None):
+    """_dispatch_once, repeated (up to AUTO_REDISPATCH times) while GitHub holds
+    the new run for approval. The held runs are deleted. If the last one is
+    held too, its id is returned and wait_for_run reports ``action_required``."""
+    skip = set()
+    run_id = None
+    for attempt in range(AUTO_REDISPATCH + 1):
+        run_id = _dispatch_once(workflow_file, inputs, attempts, delay, ref, skip=skip)
+        if run_id is None or not _needs_approval(run_id):
+            return run_id
+        if attempt < AUTO_REDISPATCH:
+            skip.add(run_id)
+            try:
+                delete_run(run_id)
+            except Exception:
+                pass
+    return run_id
+
+
+def conclusion_text(conclusion):
+    """A run's conclusion for an error message."""
+    if conclusion == APPROVAL_CONCLUSION:
+        return "GitHub holds the run for approval - open it on the GitHub site and approve"
+    return conclusion
 
 
 def get_run_id_by_job_id(workflow_file: str, job_id: str, attempts: int = 20, delay: float = 2,
