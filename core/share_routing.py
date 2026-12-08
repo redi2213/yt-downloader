@@ -158,9 +158,15 @@ _BROWSER_UA = (
 
 
 def is_google_share(url):
-    """A share.google short link."""
+    """A share.google short link, or the Google video-result page it leads to
+    (google.com/search?...&docid=..., what the Google app shares)."""
     host = host_of(url)
-    return any(host_matches(host, d) for d in GOOGLE_SHARE_DOMAINS)
+    if any(host_matches(host, d) for d in GOOGLE_SHARE_DOMAINS):
+        return True
+    if re.search(r"(^|\.)google\.[a-z.]+$", host):
+        parsed = urlparse(url)
+        return parsed.path == "/search" and "docid" in parse_qs(parsed.query)
+    return False
 
 
 def youtube_from_html(html):
