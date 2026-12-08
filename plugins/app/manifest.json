@@ -1,8 +1,8 @@
 {
  "api": 1,
  "app_version": "2.91",
- "built": "2026-12-08T12:57:07Z",
- "commit": "887c1a8bc90c915c0405065491446525b85dccf6",
+ "built": "2026-12-08T12:57:17Z",
+ "commit": "556bb4c669d98563f2f6a3d762585d7e84f209fe",
  "files": {
   "api/appearance_prefs.py": {
    "sha256": "5a1ca22f309d592632557729e9eea4b7ffcfe5bd88b917ce7e1d8e461591dfa5",
@@ -413,8 +413,8 @@
    "size": 1618
   },
   "screens/navigator.py": {
-   "sha256": "2d9bd07e10dea7a6546d42db7e5c40acfa155e64ac29ede705248d8649e94a5a",
-   "size": 132337
+   "sha256": "4d076afaf0d727aa06f7c72825a18c197d41354717ab1f475835c5c00b9371bb",
+   "size": 132603
   },
   "screens/playlist.py": {
    "sha256": "119921d7340ff71457e42063e4185378e4db939c1b74fe6a7be6c6fd2d663eca",
@@ -449,8 +449,8 @@
    "size": 6516
   },
   "screens/settings.py": {
-   "sha256": "638dca0d48bf62e28766ade9bc2bd80271f84d8429b97c91e7aaa7a3d22fffd1",
-   "size": 14815
+   "sha256": "c8ceb8e0640403ce24341714767d35191a785e89c7f6b3af5c018c68a906683b",
+   "size": 14969
   },
   "screens/share_chooser.py": {
    "sha256": "f7ecc5ccbe472d6d74db67a7e39389137347d265527e29bae50fca818909c6ea",
@@ -624,5 +624,5 @@
  "kind": "app",
  "native_api": 1,
  "schema": 1,
- "version": "20261208.125707-887c1a8"
+ "version": "20261208.125717-556bb4c"
 }

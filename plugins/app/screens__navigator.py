@@ -2685,6 +2685,12 @@ class Navigator(ArvanController):
         self.remember(lambda: self.show_browser_pack(note))
         browser_pack_screen.build(self, note)
 
+    def show_app_pack(self, note=""):
+        """Settings > App tools > App online update (screens/app_pack_screen.py)."""
+        from screens import app_pack_screen
+        self.remember(lambda: self.show_app_pack(note))
+        app_pack_screen.build(self, note)
+
     def show_browser_list(self):
         from screens import browser as browser_screen
         self.remember(self.show_browser_list)
