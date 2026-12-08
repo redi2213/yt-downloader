@@ -14,9 +14,27 @@ from kivy.uix.widget import Widget
 
 import os
 
-from screens import style
-from screens.common import PAD
-from screens.tabs import TabManager
+# App pack (core/app_pack.py): the downloaded app code, if any, is put in front of the built-in one BEFORE the
+# app's own modules are imported. A downloaded version that cannot even be imported is blocked and the previous
+# good one (or the built-in code) is used.
+from core import app_pack
+
+app_pack.activate_early()
+
+
+def _import_app():
+    global style, PAD, TabManager
+    from screens import style
+    from screens.common import PAD
+    from screens.tabs import TabManager
+
+
+try:
+    _import_app()
+except Exception as _e:
+    if not app_pack.fall_back_early(f"{_e.__class__.__name__}: {_e}"):
+        raise
+    _import_app()
 
 
 class YTBridgeApp(App):
@@ -124,6 +142,10 @@ class YTBridgeApp(App):
     def on_start(self):
         # Links and files shared into the app from other apps (Android Share menu): always a new tab.
         # No-op on desktop or if the Android hooks are unavailable.
+        # The app ran with this code for a few seconds: the online version is good (core/app_pack.py).
+        from kivy.clock import Clock
+        Clock.schedule_once(lambda dt: app_pack.confirm(), 4)
+        app_pack.start_background_check()
         from core import android_notify, android_share
         android_notify.request_permission()
         android_share.setup(self.tabs.handle_shared_text, self.tabs.handle_shared_file,
