@@ -15,10 +15,13 @@ from urllib.parse import unquote_plus, urlparse
 NAME = "Rootz"
 DOMAINS = ("rootz.so",)
 WAIT = 60
+NEEDS_HTML = True    # a failed run saves the page html (buttons/timer) in config/diag-results
 CLICK_EACH = True    # the button appears after the page's own request; the click is repeated every few seconds
-CLICK_JS = r"""(function(){var b=[].slice.call(document.querySelectorAll('button,a')).filter(function(e){
-return /^\s*download\s*$/i.test(e.innerText||'')&&!e.disabled&&e.getAttribute('aria-disabled')!=='true';})[0];
-if(b){b.click();return 'clicked';}return 'none';})()"""
+CLICK_JS = r"""(function(){var all=[].slice.call(document.querySelectorAll('button,a,[role=button]'));
+var ok=all.filter(function(e){var t=(e.innerText||'').trim();
+return t.length>0&&t.length<=40&&/download/i.test(t)&&!/premium|upgrade|app|plan|buy|login|sign/i.test(t)&&!e.disabled&&e.getAttribute('aria-disabled')!=='true';});
+var b=ok.filter(function(e){return /^\\s*download\\s*$/i.test(e.innerText||'');})[0]||ok[0];
+if(b){b.click();return 'clicked '+(b.innerText||'').trim().slice(0,20);}return 'none';})()"""
 
 _SKIP = re.compile(r"plausible\.io|getclicky|google|doubleclick|vercel|cloudinay|analytics", re.I)
 _KEYS = ("url", "downloadUrl", "download_url", "directUrl", "direct_url", "link", "downloadLink")
