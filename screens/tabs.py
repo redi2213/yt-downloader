@@ -10,6 +10,7 @@ Top bar: main.py (Home button + Tabs button); the Tabs button opens the card lis
 import os
 
 from kivy.clock import Clock
+from kivy.graphics import Color, Line
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.behaviors import ButtonBehavior
@@ -19,6 +20,7 @@ from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
 from kivy.uix.scrollview import ScrollView
+from kivy.utils import escape_markup
 
 from core import tab_state as ts
 from services import run_progress_service
@@ -29,6 +31,28 @@ MAX_TABS = ts.MAX_TABS
 _POLL_SECONDS = 15
 
 _COLORS = {ts.RUNNING: (1.0, 0.82, 0.45, 1), ts.DONE: (0.55, 0.9, 0.6, 1), ts.ERROR: (1.0, 0.55, 0.55, 1)}
+
+# every tab keeps its own fixed colour (card frame + title bar) while it is open; the job state is shown by the status text
+_TAB_COLORS = [
+    (0.90, 0.30, 0.30, 1), (0.25, 0.55, 0.95, 1), (0.30, 0.75, 0.40, 1), (0.95, 0.60, 0.15, 1),
+    (0.65, 0.40, 0.90, 1), (0.15, 0.75, 0.80, 1), (0.90, 0.40, 0.70, 1), (0.60, 0.70, 0.20, 1),
+    (0.55, 0.40, 0.30, 1), (0.45, 0.55, 0.65, 1),
+]
+_WHITE = (1, 1, 1, 1)
+
+
+def _add_frame(card, color):
+    """A coloured frame around a tab card; returns the Line so its width can change."""
+    with card.canvas.after:
+        Color(*color)
+        line = Line(rectangle=(0, 0, 0, 0), width=dp(2))
+
+    def update(*args):
+        line.rectangle = (card.x, card.y, card.width, card.height)
+
+    card.bind(pos=update, size=update)
+    update()
+    return line
 
 # the Navigator method that opened an idle tab's screen -> the title shown on its card (existing UI texts)
 _SCREEN_TITLES = {
@@ -87,6 +111,7 @@ class TabShell:
         self.browser_was_visible = False
         _UID[0] += 1
         self.uid = _UID[0]
+        self.color_idx = manager.free_color()     # this tab's fixed colour in the Tabs list
         self.thumb = ""                 # the picture of this tab (TabManager.capture)
         self.last_tool = ""            # the last tool opened in this tab: the card keeps its name
         self.scroll = ScrollView()
@@ -204,6 +229,14 @@ class TabManager:
         if shared is not None:
             for t in self.tabs:
                 t.nav.browser = shared
+
+    def free_color(self):
+        """The first palette colour no open tab uses (so open tabs never share a colour)."""
+        used = {getattr(t, "color_idx", None) for t in self.tabs}
+        for i in range(len(_TAB_COLORS)):
+            if i not in used:
+                return i
+        return len(self.tabs) % len(_TAB_COLORS)
 
     # -- opening, switching, closing ---------------------------------------------
     def new_tab(self, start=None):
@@ -441,8 +474,10 @@ class TabManager:
         overlay["lst"].clear_widgets()
         overlay["rows"] = []
         for shell in self.tabs:
-            card = BoxLayout(orientation="vertical", spacing=dp(4))
-            title_btn = Button(text="", size_hint_y=None, height=BTN_H)
+            card = BoxLayout(orientation="vertical", spacing=dp(4), padding=dp(4))
+            tab_color = _TAB_COLORS[shell.color_idx % len(_TAB_COLORS)]
+            frame = _add_frame(card, tab_color)
+            title_btn = Button(text="", size_hint_y=None, height=BTN_H, markup=True, background_color=tab_color)
             thumb = _Thumb(allow_stretch=True, keep_ratio=True, nocache=True)
             status = Label(text="", size_hint_y=None, height=dp(24))
             title_btn.bind(on_press=lambda b, s=shell: self._open_tab(s))
@@ -455,7 +490,7 @@ class TabManager:
                 close.bind(on_press=lambda b, s=shell: self.close_tab(s))
                 card.add_widget(close)
             overlay["lst"].add_widget(card)
-            overlay["rows"].append({"shell": shell, "btn": title_btn, "status": status, "bg": None, "img": thumb, "mt": None})
+            overlay["rows"].append({"shell": shell, "btn": title_btn, "status": status, "img": thumb, "mt": None, "frame": frame})
         full = len(self.tabs) >= MAX_TABS
         overlay["new"].disabled = full
         overlay["note"].text = f"Up to {MAX_TABS} tabs are open" if full else ""
@@ -467,16 +502,12 @@ class TabManager:
             return
         for number, row in enumerate(overlay["rows"], 1):
             shell, btn = row["shell"], row["btn"]
-            if row["bg"] is None:
-                row["bg"] = tuple(btn.background_color)
             state = shell.state()
             mark = "> " if shell is self.active else ""
-            text = f"{mark}{number} - {shown_title(shell)}"
+            text = f"{mark}[size=26sp][b]{number}[/b][/size]  {escape_markup(shown_title(shell))}"
             if btn.text != text:
                 btn.text = text
-            color = _COLORS.get(state, row["bg"])
-            if tuple(btn.background_color) != tuple(color):
-                btn.background_color = color
+            row["frame"].width = dp(5) if shell is self.active else dp(2)
             path = getattr(shell, "thumb", "")
             if path:
                 try:
@@ -490,6 +521,7 @@ class TabManager:
             label = ts.status_text(state, shell.percent if state == ts.RUNNING else None)
             if row["status"].text != label:
                 row["status"].text = label
+            row["status"].color = _COLORS.get(state, _WHITE)
 
     def _poll_percent(self):
         for shell in self.tabs:
