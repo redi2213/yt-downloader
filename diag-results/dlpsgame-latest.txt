@@ -1,5 +1,5 @@
 DLPSGame links log
-2026-12-08 16:55:05 UTC
+2026-12-08 16:55:29 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.93 id=dlpsgame_links
 page: https://dlpsgame.com/afterparty-ps4-pkg/
@@ -7,9 +7,13 @@ page: https://dlpsgame.com/afterparty-ps4-pkg/
 --- steps ---
 GET https://dlpsgame.com/afterparty-ps4-pkg/ -> HTTP 200, 104587 bytes
 game page: Afterparty, 1 group(s)
-  cookie from export 2026-12-01_09-12-00: found, user agent from export
-GET https://downloadgameps3.net/archives/55550 -> HTTP 403, 5561 bytes (cookie)
+  middle page read from the phone's browser view (17277 bytes)
+  middle page downloadgameps3.net: 4 link(s), password found
 
 --- result ---
-OK: 0 link(s) for Afterparty
- CUSA13041 – USA Game (v1.11) (11.50+) | password: - | Cloudflare check on downloadgameps3.net again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
+OK: 4 link(s) for Afterparty
+ CUSA13041 – USA Game (v1.11) (11.50+) | password: (DLPSGAME.COM) | ok
+   Akia | AkiraBox | https://akirabox.to/LJlGnKBV6m15/file
+   Rootz | Rootz | https://www.rootz.so/d/2A6c9A
+   Viki | VikingFile | https://vikingfile.com/f/6fDx1rMcGV
+   Data | DataNodes | https://datanodes.to/24muj313hkpx/(DLPSGAME.COM)--CUSA13041_(V1.11).rar
