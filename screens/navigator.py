@@ -1315,6 +1315,10 @@ class Navigator(ArvanController):
         ``domains`` (remote config.json) open that action; anything else shows
         a chooser. See core/share_routing.py."""
         from core import share_routing
+        google_url = share_routing.extract_url(text)
+        if google_url and share_routing.is_google_share(google_url):
+            self._resolve_google_share(text, google_url)
+            return
         quick = share_routing.classify_quick(text)
         if quick:
             if quick["kind"] == "youtube_playlist":
@@ -1322,7 +1326,31 @@ class Navigator(ArvanController):
             else:
                 self.show_youtube_download(video_url=quick["url"])
             return
+        self._share_to_chooser(text)
 
+    def _resolve_google_share(self, text, url):
+        """A share.google link redirects to a Google search page; the YouTube
+        link is inside that page. Look it up in the background, then route the
+        YouTube link as if it had been shared; if the page has no video, carry
+        on with the normal chooser for the original link."""
+        import threading
+        from core import share_routing
+        from screens import share_chooser
+        share_chooser.build_loading(self)
+
+        def done(found):
+            if found:
+                self.handle_shared_text(found)
+            else:
+                self._share_to_chooser(text)
+
+        def work():
+            found = share_routing.resolve_google_share(url)
+            self.schedule(lambda: done(found))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _share_to_chooser(self, text):
         from screens import share_chooser
         share_chooser.build_loading(self)
         remote_config_service.start_load_actions(
