@@ -170,8 +170,13 @@ class Browser:
             return
         self.started = True
         self.tab_id = str(to_id or "")
+        thumb = str(getattr(self, "tab_thumb", "") or "")      # the picture of the tab (set by TabManager); shown until the page is painted
+        self.tab_thumb = ""
         try:
-            self._helper().switchTab(str(from_id or ""), str(to_id or ""), str(url or ""))
+            try:
+                self._helper().switchTab(str(from_id or ""), str(to_id or ""), str(url or ""), thumb)
+            except Exception:
+                self._helper().switchTab(str(from_id or ""), str(to_id or ""), str(url or ""))   # an APK without the picture
             self._guard = None
             return
         except Exception:
