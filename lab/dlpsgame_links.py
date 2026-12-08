@@ -970,6 +970,7 @@ def export_screen(host, res):
 
 
 LITE_JS = r"""JSON.stringify({hooked:window.__ytb||[],url:location.href,title:document.title})"""
+HTML_JS = r"""JSON.stringify({hooked:window.__ytb||[],url:location.href,title:document.title,html:(document.documentElement.outerHTML||"").slice(0,300000)})"""
 
 
 def _adapter(url):
@@ -978,6 +979,20 @@ def _adapter(url):
         return registry.find(url)
     except Exception:
         return None
+
+
+def _save_failed_dump(host, ad, d):
+    """Failed direct-link run: keep the last page the adapter saw (tokens hidden) so the adapter can be fixed from it."""
+    import threading
+    try:
+        keep = {"url": d.get("url"), "title": d.get("title"), "hooked": d.get("hooked") or [],
+                "html": str(d.get("html") or "")[:200000]}
+        text = _hide(json.dumps(keep, ensure_ascii=False, indent=1))
+        text = re.sub(r'("(?:captcha|cf-turnstile-response)"\s*:\s*")[^"]+', r"\1<hidden>", text)
+    except Exception:
+        return
+    path = "diag-results/dlpsgame-host-%s.json" % (re.sub(r"\W+", "", str(getattr(ad, "NAME", "host")).lower()) or "host")
+    threading.Thread(target=lambda: _save_path(host, path, text), daemon=True).start()
 
 
 def direct_screen(host, hn, url):
@@ -989,7 +1004,7 @@ def direct_screen(host, hn, url):
         host.text("This needs the Android WebView and a host adapter for this site.")
         host.back_button("Back")
         return
-    st = {"t0": time.time(), "clicked": False, "stop": False, "last": 0.0}
+    st = {"t0": time.time(), "clicked": False, "stop": False, "last": 0.0, "ck": 0.0, "dump": None}
     limit = int(getattr(ad, "WAIT", 40))
     W["probe"] = None
     W["dump"] = None
@@ -1008,6 +1023,8 @@ def direct_screen(host, hn, url):
     def finish(found, err):
         st["stop"] = True
         _close_web()
+        if not found and st.get("dump"):
+            _save_failed_dump(host, ad, st["dump"])
         host.replace(direct_result, hn, found, err)
 
     def tick():
@@ -1027,11 +1044,17 @@ def direct_screen(host, hn, url):
         if rs in ("interactive", "complete") and not pr.get("h"):
             _eval_js(HOOK_JS, None)
         js = str(getattr(ad, "CLICK_JS", "") or "")
-        if rs == "complete" and js and not st["clicked"]:
-            st["clicked"] = True
-            _eval_js(js, None)
+        if rs == "complete" and js:
+            if getattr(ad, "CLICK_EACH", False):
+                if now - st["ck"] >= 4.0:      # the button may appear late or on the next page: click again
+                    st["ck"] = now
+                    _eval_js(js, None)
+            elif not st["clicked"]:
+                st["clicked"] = True
+                _eval_js(js, None)
         d, W["dump"] = W["dump"], None
         if d is not None:
+            st["dump"] = d
             try:
                 found = ad.extract(d)
             except Exception as e:
@@ -1043,7 +1066,7 @@ def direct_screen(host, hn, url):
         _eval_js(PROBE_JS, "probe")
         if rs in ("interactive", "complete") and now - st["last"] >= 2.0:
             st["last"] = now
-            _eval_js(LITE_JS, "dump")
+            _eval_js(HTML_JS if getattr(ad, "NEEDS_HTML", False) else LITE_JS, "dump")
         if el > limit:
             finish(None, "no direct link seen in %d s (the page may need a tap on a check box, or it changed)" % limit)
         else:
