@@ -502,6 +502,7 @@ def build(host):
     host.button("Get links (this phone)", lambda: host.show(run, url.text.strip()))
     host.button("Refresh Cloudflare cookie + get links",
                 lambda: (CF.update(tries=0), host.show(cf_screen, url.text.strip(), "downloadgameps3.net", "https://downloadgameps3.net/")))
+    host.button("Browse dlpsgame.com", lambda: host.show(browse_screen))
     host.status()
     host.back_button("Back")
 
@@ -760,6 +761,55 @@ def cf_failed(host, page, cf_host, cf_url):
               "or make a Full page export in the Browser.")
     host.button("Try again", lambda: host.replace(cf_screen, page, cf_host, cf_url))
     host.back_button("Back")
+
+
+# ---- Browse dlpsgame.com in a browser view, then get the links of the opened game page ----
+
+BROWSE_URL = "https://dlpsgame.com/"
+URL_JS = r"""JSON.stringify({url:location.href,title:document.title})"""
+
+
+def browse_screen(host):
+    """Opens dlpsgame.com in a real browser view. Open a game, then tap 'Get links of this page'."""
+    if PythonJavaClass is None or host.android() is None:
+        host.title("Not available")
+        host.text("The browser view needs the Android WebView, so it only works on the phone.")
+        host.back_button("Back")
+        return
+    W["cur"] = None
+    host.title("Browse DLPSGame")
+    host.status()
+    host.set_status("Open a game page, then tap \"Get links of this page\".")
+
+    def go():
+        cur = W.get("cur")
+        url = str(cur.get("url") or "") if cur else ""
+        p = urlparse(url)
+        if not p.netloc.lower().endswith("dlpsgame.com") or not p.path.strip("/"):
+            host.set_status("This is not a game page. Open a game first.")
+            return
+        W["last"] = url
+        host.show(run, url)
+
+    def get_links():
+        W["cur"] = None
+        _eval_js(URL_JS, "cur")
+        host.after(0.8, go)
+
+    def page_back():
+        wv = W["web"]
+        if wv is not None:
+            _ui(lambda: wv.goBack() if wv.canGoBack() else None)
+
+    def close():
+        _close_web()
+        host.back()
+    host.button("Get links of this page", get_links)
+    host.button("Page back", page_back)
+    anchor = host.back_button("Back", to=close)
+    _watch(host)
+    start = W.get("last") or BROWSE_URL
+    host.after(0.4, lambda: _open_web(host, anchor, start, "dlpsgame.com", drop=False))
 
 
 # ---- Export all hosts (WebView) -> private repo yt-exports (group=dlpsgame in meta.json) ----
