@@ -338,7 +338,10 @@
       },
       "modules": [
         "hosts/registry.py",
-        "hosts/vikingfile.py"
+        "hosts/vikingfile.py",
+        "hosts/akirabox.py",
+        "hosts/rootz.py",
+        "hosts/datanodes.py"
       ]
     }
   ]
