@@ -139,3 +139,55 @@ def classify(text, actions):
         if action:
             return {"kind": "action", "url": url, "action": action}
     return {"kind": "chooser", "url": value, "action": None}
+
+
+# share.google short links (Chrome's "Share" on a Google video result). They do
+# not hold the video address: they redirect to a Google search page whose HTML
+# carries the YouTube link (data-curl / data-vid). Looking it up needs the
+# network, so the fetch function is a parameter (tests pass a fake one).
+GOOGLE_SHARE_DOMAINS = ("share.google",)
+
+_YT_WATCH_RE = re.compile(
+    r"youtube\.com\\?/watch\?v(?:=|\\u003d|\\x3d)([A-Za-z0-9_-]{11})"
+)
+_YT_VID_RE = re.compile(r'data-vid="([A-Za-z0-9_-]{11})"')
+_BROWSER_UA = (
+    "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+)
+
+
+def is_google_share(url):
+    """A share.google short link."""
+    host = host_of(url)
+    return any(host_matches(host, d) for d in GOOGLE_SHARE_DOMAINS)
+
+
+def youtube_from_html(html):
+    """The first YouTube video link inside a Google page's HTML, or None."""
+    for regex in (_YT_WATCH_RE, _YT_VID_RE):
+        m = regex.search(html or "")
+        if m:
+            return "https://www.youtube.com/watch?v=" + m.group(1)
+    return None
+
+
+def _default_fetch(url):
+    import requests
+    r = requests.get(
+        url,
+        headers={"User-Agent": _BROWSER_UA, "Accept-Language": "en-US,en;q=0.8"},
+        timeout=8,
+        allow_redirects=True,
+    )
+    r.raise_for_status()
+    return r.text
+
+
+def resolve_google_share(url, fetch=None):
+    """The YouTube link behind a share.google link, or None (not a video
+    page, or any network failure). ``fetch(url)`` returns the page text."""
+    try:
+        return youtube_from_html((fetch or _default_fetch)(url))
+    except Exception:
+        return None
