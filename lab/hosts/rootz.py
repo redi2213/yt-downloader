@@ -20,7 +20,7 @@ CLICK_EACH = True    # the button appears after the page's own request; the clic
 CLICK_JS = r"""(function(){var all=[].slice.call(document.querySelectorAll('button,a,[role=button]'));
 var ok=all.filter(function(e){var t=(e.innerText||'').trim();
 return t.length>0&&t.length<=40&&/download/i.test(t)&&!/premium|upgrade|app|plan|buy|login|sign/i.test(t)&&!e.disabled&&e.getAttribute('aria-disabled')!=='true';});
-var b=ok.filter(function(e){return /^\\s*download\\s*$/i.test(e.innerText||'');})[0]||ok[0];
+var b=ok.filter(function(e){return /^\s*download\s*$/i.test(e.innerText||'');})[0]||ok[0];
 if(b){b.click();return 'clicked '+(b.innerText||'').trim().slice(0,20);}return 'none';})()"""
 
 _SKIP = re.compile(r"plausible\.io|getclicky|google|doubleclick|vercel|cloudinay|analytics", re.I)
