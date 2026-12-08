@@ -1,0 +1,81 @@
+name: Publish App Pack
+run-name: Publish app pack
+
+# Copies the app's Python files (core/, screens/, services/, api/ except the fixed ones) from main to the
+# config branch (plugins/app/) with a manifest.json (version + SHA-256 of each file). The app downloads only the
+# changed files (Settings > App tools > App online update) and uses them after a restart - no new build.
+# Which files are in the pack: path_ok() in core/app_pack.py. Bump APP_NATIVE_API there when new Python code
+# needs a newer APK.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'core/**'
+      - 'screens/**'
+      - 'services/**'
+      - 'api/**'
+      - scripts/publish_app_pack.py
+  workflow_dispatch:
+    inputs:
+      force:
+        description: 'true = publish a new version even if no file changed'
+        required: false
+        default: 'false'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: app-pack
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get main
+        uses: actions/checkout@v4
+        with:
+          path: repo
+
+      - name: Get the config branch
+        uses: actions/checkout@v4
+        with:
+          ref: config
+          path: cfg
+
+      - name: Build the pack
+        id: pack
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          flag=""
+          if [ "$FORCE" = "true" ]; then flag="--force"; fi
+          python3 repo/scripts/publish_app_pack.py --repo repo --out cfg/plugins/app $flag | tee pack.log
+          grep '^changed=' pack.log >> "$GITHUB_OUTPUT"
+
+      - name: Save it (config branch)
+        if: ${{ steps.pack.outputs.changed == '1' }}
+        run: |
+          cd cfg
+          git config user.name "yt-bridge"
+          git config user.email "yt-bridge@users.noreply.github.com"
+          git add -A plugins/app
+          if git diff --cached --quiet; then
+            echo "Nothing to save."
+            exit 0
+          fi
+          git commit -m "App pack: new version"
+          for i in 1 2 3 4; do
+            git push origin HEAD:config && exit 0
+            git pull --rebase origin config || true
+          done
+          echo "::error::Could not save the app pack"
+          exit 1
+
+      - name: Summary
+        if: ${{ always() }}
+        run: |
+          { echo "### App pack"; echo; cat pack.log 2>/dev/null || true; } >> "$GITHUB_STEP_SUMMARY"
