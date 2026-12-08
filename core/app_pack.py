@@ -566,6 +566,12 @@ def restart_app():
     except Exception:
         pass
     try:
+        from core import app_restart        # a pack module: tuned without a new APK
+        if app_restart.restart():
+            return True
+    except Exception:
+        pass
+    try:
         from jnius import autoclass
         activity = autoclass("org.kivy.android.PythonActivity").mActivity
         intent_cls = autoclass("android.content.Intent")
