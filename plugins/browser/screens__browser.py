@@ -106,19 +106,21 @@ def build(nav, url=None):
 
     bar = BoxLayout(orientation="vertical", size_hint_y=None, height=2 * BTN_H + GAP, spacing=GAP)
     row1 = BoxLayout(orientation="horizontal", size_hint_y=None, height=BTN_H, spacing=GAP)
-    url_box = TextInput(text=sess.page or tab.get("url") or "", hint_text="Search or type a link", multiline=False, size_hint_x=0.62)
-    copy_btn = Button(text="Copy", size_hint_x=0.16)
-    go_btn = Button(text="Go", size_hint_x=0.22)
+    url_box = TextInput(text=sess.page or tab.get("url") or "", hint_text="Search or type a link", multiline=False, size_hint_x=0.40)
+    copy_btn = Button(text="Copy", size_hint_x=0.14)
+    go_btn = Button(text="Go", size_hint_x=0.16)
+    apptab_btn = Button(text=f"App tab ({_app_tab_count(nav, state)})", size_hint_x=0.30)
     row1.add_widget(url_box)
     row1.add_widget(copy_btn)
     row1.add_widget(go_btn)
+    row1.add_widget(apptab_btn)
     row2 = BoxLayout(orientation="horizontal", size_hint_y=None, height=BTN_H, spacing=GAP)
     buttons = {}
-    for key, text, width in (("back", "<", 0.09), ("forward", ">", 0.09), ("reload", "Reload", 0.19),
-                             ("tabs", f"Tabs ({_app_tab_count(nav, state)})", 0.23), ("menu", "Menu", 0.20),
-                             ("close", "Close", 0.20)):
+    for key, text, width in (("back", "<", 0.10), ("forward", ">", 0.10), ("reload", "Reload", 0.24),
+                             ("menu", "Menu", 0.28), ("close", "Close", 0.28)):
         buttons[key] = Button(text=text, size_hint_x=width)
         row2.add_widget(buttons[key])
+    buttons["tabs"] = apptab_btn            # the app's tabs (named "App tab": the browser has its own tabs in Menu)
     bar.add_widget(row1)
     bar.add_widget(row2)
     nav.add(bar)
