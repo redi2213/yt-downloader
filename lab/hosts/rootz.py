@@ -14,7 +14,7 @@ from urllib.parse import unquote_plus, urlparse
 
 NAME = "Rootz"
 DOMAINS = ("rootz.so",)
-WAIT = 60
+WAIT = 200   # the page makes you wait ~2 min (rateLimitSeconds=120) before the Download button turns on
 NEEDS_HTML = True    # a failed run saves the page html (buttons/timer) in config/diag-results
 CLICK_EACH = True    # the button appears after the page's own request; the click is repeated every few seconds
 CLICK_JS = r"""(function(){var all=[].slice.call(document.querySelectorAll('button,a,[role=button]'));
