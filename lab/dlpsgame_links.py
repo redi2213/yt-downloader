@@ -13,7 +13,7 @@ import re
 import sys
 import time
 import traceback
-from urllib.parse import urlparse, parse_qs
+from urllib.parse import urlparse, parse_qs, quote_plus
 
 try:
     from jnius import PythonJavaClass, java_method
@@ -541,7 +541,7 @@ def run(host, page, retried=False):
         elif data["error"]:
             host.replace(show_error, data["error"], data["report"], data["saved"])
         else:
-            _mark_saved(host, page, "links")
+            _store_res(host, page, data["result"])
             host.replace(show_results, data["result"], data["report"], data["saved"])
 
     host.background(work, done=done)
@@ -897,6 +897,12 @@ def saved_screen(host, query=""):
     host.title("Saved games (%d)" % len(items))
     q = host.input("Search name or ID", text=query)
     host.button("Search", lambda: host.replace(saved_screen, q.text.strip()))
+    todo = sum(1 for it in items if not it.get("res"))
+    got = [it for it in items if it.get("res")]
+    if todo:
+        host.button("Get links for all (%d games)" % todo, lambda: host.show(batch_screen))
+    if got:
+        host.button("Copy all saved links (%d games)" % len(got), lambda: _copy_saved(host))
     host.status()
     needle = (query or "").lower()
     shown = [it for it in items if not needle or needle in (str(it.get("title")) + " " + str(it.get("id"))).lower()]
@@ -909,13 +915,237 @@ def saved_screen(host, query=""):
                                        SAVED_NAME.get(it.get("state"), "Added")) if x)
         host.text("%s\n%s" % (it.get("title") or "Game", meta))
         u = it.get("url")
-        host.row([("Get links", lambda u=u: host.show(run, u)),
-                  ("Open page", lambda u=u: host.open_url(u))])
-        host.row([("Next status", lambda u=u: _cycle_saved(host, u, query)),
+        if it.get("res"):
+            host.row([("Show links", lambda it=it: host.show(show_results, it["res"], "",
+                                                           "Saved copy of the links. Expired? Use Refresh.")),
+                      ("Refresh", lambda u=u: host.show(run, u)),
+                      ("Open page", lambda u=u: host.open_url(u))])
+        else:
+            host.row([("Get links", lambda u=u: host.show(run, u)),
+                      ("Open page", lambda u=u: host.open_url(u))])
+        host.row([("Gameplay video", lambda it=it: host.show(video_screen, it.get("title") or "")),
+                  ("Next status", lambda u=u: _cycle_saved(host, u, query)),
                   ("Remove", lambda u=u: _remove_saved(host, u, query))])
     if len(shown) > 25:
         host.text("Showing 25 of %d. Use the search to narrow it." % len(shown))
     host.back_button("Back")
+
+
+def _store_res(host, url, res):
+    """Keep the links of a game that is in the saved list (and mark it 'Links taken')."""
+    try:
+        items, k, changed = _saved(host), _skey(url), False
+        for it in items:
+            if _skey(it.get("url")) == k:
+                it["res"] = res
+                if SAVED_RANK.get(it.get("state"), 0) < SAVED_RANK["links"]:
+                    it["state"] = "links"
+                changed = True
+        if changed:
+            host.store.set(SAVED_KEY, items)
+    except Exception:
+        pass
+
+
+def _copy_saved(host):
+    out = []
+    for it in _saved(host):
+        res = it.get("res")
+        if not res:
+            continue
+        out.append("## %s %s" % (it.get("title") or "Game", it.get("id") or ""))
+        for g in res["groups"]:
+            if g["password"]:
+                out.append("# %s | password: %s" % (g["title"][:60], g["password"]))
+            out.extend(r[2] for r in g["rows"])
+        out.append("")
+    host.copy("\n".join(out))
+    host.set_status("Copied the links of %d game(s)" % sum(1 for it in _saved(host) if it.get("res")))
+
+
+def batch_screen(host):
+    """One game after another: read the page + middle pages and keep the links in the saved list."""
+    _close_web()
+    todo = [it["url"] for it in _saved(host) if not it.get("res")]
+    host.title("Links for the whole list")
+    host.status()
+    if not todo:
+        host.text("Every game in the list already has its links.")
+        host.back_button("Back")
+        return
+    st = {"stop": False}
+    host.set_status("Starting: %d game(s)..." % len(todo))
+
+    def work():
+        ok, bad = 0, []
+        for n, u in enumerate(todo, 1):
+            if st["stop"]:
+                break
+            name = u.rstrip("/").split("/")[-1][:45]
+            host.set_status("%d/%d: %s" % (n, len(todo), name))
+            try:
+                CF["need"] = None
+                res = collect(u, [])
+                if res["count"]:
+                    _store_res(host, u, res)
+                    ok += 1
+                else:
+                    bad.append("%s: no host links found" % name)
+            except Exception as e:
+                msg = str(e) if isinstance(e, Fail) else "%s: %s" % (type(e).__name__, e)
+                bad.append("%s: %s" % (name, msg[:110]))
+                if "Cloudflare" in msg:
+                    bad.append("Stopped: pass Cloudflare with \"Refresh Cloudflare cookie + get links\", then run this again.")
+                    break
+            time.sleep(1.5)
+        return ok, bad, len(todo)
+
+    def done(data, err):
+        host.replace(batch_done, data, err)
+    host.background(work, done=done)
+    host.button("Stop", lambda: (st.update(stop=True), host.set_status("Stopping after this game...")))
+    host.back_button("Back", to=lambda: (st.update(stop=True), host.back()))
+
+
+def batch_done(host, data, err):
+    host.title("Links for the whole list")
+    if err or not data:
+        host.text("Failed: %s" % err)
+    else:
+        ok, bad, total = data
+        host.text("Done: %d of %d game(s) have their links now.%s" % (ok, total, ("\n\nProblems:\n" + "\n".join(bad)) if bad else ""))
+    host.status()
+    host.button("Open the saved list", lambda: host.replace(saved_screen))
+    host.back_button("Back")
+
+
+# ---- Links by type (Game / Update / DLC) ----
+
+def kind_of(text):
+    t = (text or "").lower()
+    if re.search(r"\bdlcs?\b|add-?ons?\b|season pass|expansion", t):
+        return "DLC"
+    if re.search(r"\bupdates?\b|\bpatch|\bhotfix|backport", t):
+        return "Update"
+    return "Game"
+
+
+def show_typed(host, res, report, saved):
+    _close_web()
+    host.title("%s - by type" % res["title"])
+    counts = []
+    for kind in ("Game", "Update", "DLC"):
+        n = sum(len(g["rows"]) for g in res["groups"] if kind_of(g["title"]) == kind)
+        counts.append("%s %d" % (kind, n))
+    host.text(" | ".join(counts) + "\n* = this host has a Direct link button")
+    host.status()
+    host.button("Back to the normal list", lambda: host.replace(show_results, res, report, saved))
+    shown = 0
+    for kind in ("Game", "Update", "DLC"):
+        gs = [g for g in res["groups"] if kind_of(g["title"]) == kind]
+        if not gs:
+            continue
+        host.text("== %s ==" % kind)
+        for g in gs:
+            host.text(g["title"] + (("\nPassword: " + g["password"]) if g["password"] else ""))
+            if g["note"]:
+                host.text("Problem: " + g["note"])
+            if g["password"]:
+                host.button("Copy password", lambda p=g["password"]: (host.copy(p), host.set_status("Password copied")))
+            for label, hn, u in g["rows"]:
+                if shown >= MAX_BUTTONS:
+                    break
+                shown += 1
+                ad = _adapter(u) is not None
+                btns = [("Copy %s (%s)%s" % (hn, label, " *" if ad else ""),
+                         lambda u=u: (host.copy(u), host.set_status("Copied"))),
+                        ("Open", lambda u=u: host.open_url(u))]
+                if ad:
+                    btns.append(("Direct link", lambda u=u, hn=hn: host.show(direct_screen, hn, u)))
+                host.row(btns)
+    host.back_button("Back")
+
+
+# ---- Gameplay video from YouTube (lowest quality) ----
+
+VIDEO_QUALITY = "144p"      # download.yml takes the nearest + smallest format of this size
+YT_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+         "Chrome/124.0.0.0 Safari/537.36")
+
+
+def _game_query(title):
+    t = re.sub(r"[\[\(].*?[\]\)]", " ", title or "")
+    t = re.sub(r"\b(ps[345]|ps vita|psp|pkg|download|free|iso|nsp|xci|rpcs3|(?:CUSA|PPSA|BLUS|BLES|NP\w{2})\d{4,6})\b",
+               " ", t, flags=re.I)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def yt_find(q):
+    hdr = {"User-Agent": YT_UA, "Accept-Language": "en-US,en;q=0.9", "Cookie": "CONSENT=YES+1; SOCS=CAI"}
+    code, text = _http("GET", "https://www.youtube.com/results?hl=en&search_query=" + quote_plus(q + " gameplay"), hdr)
+    if code >= 400:
+        raise Fail("YouTube search: HTTP %s" % code)
+    out = []
+    for m in re.finditer(r'"videoRenderer":\{"videoId":"([\w-]{11})"', text):
+        vid = m.group(1)
+        if any(o["id"] == vid for o in out):
+            continue
+        t = re.search(r'"title":\{"runs":\[\{"text":"((?:[^"\\]|\\.)*)"', text[m.end():m.end() + 1500])
+        name = vid
+        if t:
+            try:
+                name = json.loads('"' + t.group(1) + '"')
+            except Exception:
+                name = t.group(1)
+        out.append({"id": vid, "title": name})
+        if len(out) >= 3:
+            break
+    if not out:
+        raise Fail("No video found for: %s" % q)
+    return out
+
+
+def video_screen(host, title):
+    _close_web()
+    q = _game_query(title) or str(title)
+    host.title("Gameplay video")
+    host.text("Searching YouTube: %s gameplay" % q)
+    host.status()
+
+    def done(data, err):
+        host.replace(video_result, q, data, str(err or "") if err or not data else "")
+    host.background(yt_find, q, done=done)
+    host.back_button("Back")
+
+
+def video_result(host, q, found, err):
+    host.title("Gameplay video")
+    if not found:
+        host.text("No video: %s" % err)
+        host.back_button("Back")
+        return
+    host.text("Results for: %s gameplay\nDownload quality: %s (smallest)" % (q, VIDEO_QUALITY))
+    host.status()
+    for v in found:
+        url = "https://www.youtube.com/watch?v=" + v["id"]
+        host.text(v["title"])
+        host.row([("Download %s" % VIDEO_QUALITY, lambda url=url, v=v: _start_video(host, url, v["title"])),
+                  ("Open", lambda url=url: host.open_url(url)),
+                  ("Copy link", lambda url=url: (host.copy(url), host.set_status("Copied")))])
+    host.back_button("Back")
+
+
+def _start_video(host, url, name):
+    host.set_status("Starting the download workflow...")
+
+    def work():
+        return host.gh.dispatch("download.yml", {"video_url": url, "format_id": VIDEO_QUALITY,
+                                                  "run_title": (name or "gameplay")[:60]}, ref="main")
+
+    def done(rid, err):
+        host.set_status(("Failed: %s" % err) if err else
+                        "Started (run %s). The file appears in Release History when it finishes." % rid)
+    host.background(work, done=done)
 
 
 def _cycle_saved(host, url, query):
@@ -1312,6 +1542,8 @@ def show_results(host, res, report, saved):
     if allrows:
         host.button("Copy all links", lambda: (host.copy(urls), host.set_status("Copied %d links" % len(allrows))))
         host.button("Share links", lambda: host.share_text(full))
+    host.button("By type (Game / Update / DLC)", lambda: host.replace(show_typed, res, report, saved))
+    host.button("Gameplay video (lowest quality)", lambda: host.show(video_screen, res["title"]))
     host.button("Copy log", lambda: (host.copy(report), host.set_status("Log copied")))
     targets = _export_targets(res)
     if targets and PythonJavaClass is not None:
