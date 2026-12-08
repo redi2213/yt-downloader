@@ -2,6 +2,7 @@
 
 TB_EXACT = {
     "Tabs": "تب\u200cها",
+    "App tab": "تب اپ",
     "New tab": "تب جدید",
     "Close tab": "بستن تب",
     "Close the tab": "بستن تب",
@@ -24,6 +25,7 @@ TB_EXACT = {
 
 TB_PATTERNS = [
     (r"Tabs \((\d+)\)(.*)", "تب\u200cها ({0}){1}"),
+    (r"App tab \((\d+)\)(.*)", "تب اپ ({0}){1}"),
     (r"Status: running (\d+)%", "وضعیت: در حال اجرا {0}٪"),
     (r"Close tab (\d+): (.+)", "بستن تب {0}: {1}"),
     (r"Up to (\d+) tabs are open", "حداکثر {0} تب باز است"),

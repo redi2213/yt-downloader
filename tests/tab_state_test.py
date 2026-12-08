@@ -41,4 +41,8 @@ assert ts.pick_to_replace([ts.RUNNING] * 4) is None
 
 assert ts.status_text(ts.RUNNING, 40) == "Status: running 40%"
 assert ts.status_text(ts.RUNNING) == "Status: running" and ts.status_text(ts.IDLE) == "Status: idle"
+assert ts.MAX_TABS == 10
+assert ts.tool_label("Get links only (this phone)") == "/Get links only this phone"
+assert ts.tool_label("") == "" and ts.tool_label(None) == ""
+
 print("tab_state_test OK")

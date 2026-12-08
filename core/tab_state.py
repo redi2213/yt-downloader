@@ -2,12 +2,19 @@
 GitHub job, which tab to close to make room, and the little badge on the top-bar Tabs button.
 The Kivy side is screens/tabs.py."""
 
-MAX_TABS = 4
+MAX_TABS = 10
 
 RUNNING = "running"
 DONE = "done"
 ERROR = "error"
 IDLE = "idle"
+
+
+def tool_label(name):
+    """The name a tab card shows: a slash and the last tool opened in it, without brackets
+    (\"Get links only (this phone)\" -> \"/Get links only this phone\"). Empty name -> empty text."""
+    text = " ".join(str(name or "").replace("(", " ").replace(")", " ").split())
+    return "/" + text if text else ""
 
 
 def tab_state(running, finished, ok, cancelled, acked):

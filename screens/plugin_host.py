@@ -317,6 +317,7 @@ class Host:
                     keep.append(ln)
             self.prefill = "\n".join(keep)
         self._btns = []               # (text, callback) of the buttons on the current screen
+        self._first = set()           # the first screen's button texts
         self.app_version = APP_VERSION
         self.data_dir = _DATA_DIR
         self.store = Store(self.id)
@@ -336,8 +337,17 @@ class Host:
         self.replace(module.build)
         self._after_start()
 
+    def _mark(self, text):
+        """A first-screen button was pressed: the app tab shows its name (screens/tabs.py: tool_hint)."""
+        try:
+            if text in self._first and not text.startswith(("Back", "Home", "Copy log", "Clear log", "Copy error", "Reload plugin")):
+                self.nav.tool_hint = (self.title_text, text)
+        except Exception:
+            pass
+
     def _after_start(self):
         """Remember the first-screen buttons (for Share favorites) and press the asked one once."""
+        self._first = {t for t, _ in self._btns}
         if self.source == "lab" and self._btns:
             try:
                 from api import tool_buttons_prefs
@@ -352,6 +362,7 @@ class Host:
     def _press_button(self, text):
         for t, fn in self._btns:
             if t == text:
+                self._mark(t)
                 fn()
                 return
         self.log("press: no first-screen button", text)
@@ -439,7 +450,7 @@ class Host:
     def button(self, text, on_press=None, height=52):
         btn = Button(text=str(text), size_hint_y=None, height=height)
         if on_press is not None:
-            btn.bind(on_press=lambda inst: self._safe(on_press))
+            btn.bind(on_press=lambda inst, t=str(text): (self._mark(t), self._safe(on_press)))
             self._btns.append((str(text), on_press))
         self.nav.add(btn)
         return btn
@@ -450,7 +461,7 @@ class Host:
         buttons = []
         for label, fn in items:
             btn = Button(text=str(label))
-            btn.bind(on_press=lambda inst, f=fn: self._safe(f))
+            btn.bind(on_press=lambda inst, f=fn, t=str(label): (self._mark(t), self._safe(f)))
             self._btns.append((str(label), fn))
             box.add_widget(btn)
             buttons.append(btn)

@@ -44,6 +44,16 @@ _JOB_TITLES = {
 }
 
 
+_GENERIC_TITLES = ("Tab", "Running job")
+
+
+def shown_title(shell):
+    """The tab's name on its card: Home as it is, any tool as /Name (translated, without brackets)."""
+    name = shell.title()
+    text = _tr(name)
+    return text if name == "Home" else (ts.tool_label(text) or text)
+
+
 def _tr(text):
     try:
         from core.i18n import tr
@@ -63,6 +73,7 @@ class TabShell:
         self.percent = None
         self.ack_job = None             # the finished job the user already saw
         self.browser_was_visible = False
+        self.last_tool = ""            # the last tool opened in this tab: the card keeps its name
         self.scroll = ScrollView()
         self.content = BoxLayout(orientation="vertical", padding=PAD, spacing=GAP, size_hint_y=None)
         self.content.bind(minimum_height=self.content.setter("height"))
@@ -111,6 +122,15 @@ class TabShell:
                             cur is self.ack_job)
 
     def title(self):
+        """English name of what the tab shows; a screen without its own name keeps the last tool's name."""
+        name = self._current_title()
+        if name in _GENERIC_TITLES:
+            return self.last_tool or name
+        if name != "Home":
+            self.last_tool = name
+        return name
+
+    def _current_title(self):
         job = self.main_job()
         if job is not None:
             action = (getattr(job, "extra", None) or {}).get("action") or {}
@@ -122,6 +142,9 @@ class TabShell:
         owner = getattr(menu, "__self__", None)
         page = getattr(owner, "title_text", None)       # a Lab / plugin tool page: the tool's own name
         if page:
+            hint = getattr(self.nav, "tool_hint", None)     # the tool's first-screen button pressed last
+            if hint and hint[0] == page:
+                return str(hint[1])
             return str(page)
         if getattr(menu, "__module__", "") == "screens.lab":    # the Lab tool list
             return "Lab"
@@ -271,7 +294,7 @@ class TabManager:
             self._do_close(self.tabs[index])
             self.new_tab(start)
             return
-        buttons = [(f"Close tab {i}: {_tr(t.title())}", (lambda t=t: self._replace(t, start)), True)
+        buttons = [(f"Close tab {i}: {shown_title(t)}", (lambda t=t: self._replace(t, start)), True)
                    for i, t in enumerate(self.tabs, 1)]
         dialogs.menu("All tabs are busy. Which one should be closed to make room for the new link?", buttons)
 
@@ -390,7 +413,7 @@ class TabManager:
                 row["bg"] = tuple(btn.background_color)
             state = shell.state()
             mark = "> " if shell is self.active else ""
-            text = f"{mark}{number} - {_tr(shell.title())}"
+            text = f"{mark}{number} - {shown_title(shell)}"
             if btn.text != text:
                 btn.text = text
             color = _COLORS.get(state, row["bg"])
