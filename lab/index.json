@@ -335,7 +335,11 @@
           "dlpsgame.com",
           "www.dlpsgame.com"
         ]
-      }
+      },
+      "modules": [
+        "hosts/registry.py",
+        "hosts/vikingfile.py"
+      ]
     }
   ]
 }
