@@ -503,6 +503,7 @@ def build(host):
     host.button("Refresh Cloudflare cookie + get links",
                 lambda: (CF.update(tries=0), host.show(cf_screen, url.text.strip(), "downloadgameps3.net", "https://downloadgameps3.net/")))
     host.button("Browse dlpsgame.com", lambda: host.show(browse_screen))
+    host.button("Saved games (%d)" % len(_saved(host)), lambda: host.show(saved_screen))
     host.status()
     host.back_button("Back")
 
@@ -540,6 +541,7 @@ def run(host, page, retried=False):
         elif data["error"]:
             host.replace(show_error, data["error"], data["report"], data["saved"])
         else:
+            _mark_saved(host, page, "links")
             host.replace(show_results, data["result"], data["report"], data["saved"])
 
     host.background(work, done=done)
@@ -796,6 +798,30 @@ def browse_screen(host):
         _eval_js(URL_JS, "cur")
         host.after(0.8, go)
 
+    def put():
+        page = W.get("page") or {}
+        url = str(page.get("url") or "")
+        p = urlparse(url)
+        if not p.netloc.lower().endswith("dlpsgame.com") or not p.path.strip("/"):
+            host.set_status("This is not a game page. Open a game first.")
+            return
+        items = _saved(host)
+        if any(_skey(it.get("url")) == _skey(url) for it in items):
+            host.set_status("Already in the saved list.")
+            return
+        html = str(page.get("html") or "")
+        meta = parse_meta(html)
+        meta.update({"url": url, "title": page_title(html) if html else str(page.get("title") or "Game"),
+                     "added": int(time.time()), "state": "added"})
+        items.append(meta)
+        host.store.set(SAVED_KEY, items)
+        host.set_status("Added to the saved list (%d). %s" % (len(items), meta["id"]))
+
+    def add_saved():
+        W["page"] = None
+        _eval_js(PAGE_JS, "page")
+        host.after(1.2, put)
+
     def page_back():
         wv = W["web"]
         if wv is not None:
@@ -805,11 +831,107 @@ def browse_screen(host):
         _close_web()
         host.back()
     host.button("Get links of this page", get_links)
+    host.button("Add to saved list", add_saved)
     host.button("Page back", page_back)
     anchor = host.back_button("Back", to=close)
     _watch(host)
     start = W.get("last") or BROWSE_URL
     host.after(0.4, lambda: _open_web(host, anchor, start, "dlpsgame.com", drop=False))
+
+
+# ---- Saved games list (host.store): add from the browser, get links later ----
+
+SAVED_KEY = "saved_games"
+SAVED_RANK = {"added": 0, "links": 1, "downloaded": 2}
+SAVED_NAME = {"added": "Added", "links": "Links taken", "downloaded": "Downloaded"}
+ID_RE = re.compile(r"\b((?:CUSA|PPSA|BLUS|BLES|NPUB|NPEB|NPUA|NPEA|PCSE|PCSB|PCSA|PCSF)\d{4,6})\b")
+OG_RE = (re.compile(r"<meta[^>]+property=[\"']og:image[\"'][^>]*content=[\"']([^\"']+)", re.I),
+         re.compile(r"<meta[^>]+content=[\"']([^\"']+)[\"'][^>]*property=[\"']og:image[\"']", re.I))
+
+
+def _saved(host):
+    v = host.store.get(SAVED_KEY, [])
+    return v if isinstance(v, list) else []
+
+
+def _skey(url):
+    return str(url or "").split("#")[0].rstrip("/").lower()
+
+
+def parse_meta(html):
+    """Game page HTML -> {"id", "poster", "size", "version"} (best effort, empty when not found)."""
+    html = html or ""
+    ids = []
+    for m in ID_RE.finditer(html):
+        if m.group(1) not in ids:
+            ids.append(m.group(1))
+    poster = ""
+    for rx in OG_RE:
+        m = rx.search(html)
+        if m:
+            poster = H.unescape(m.group(1)).strip()
+            break
+    txt = _text(html[:300000])
+    size = re.search(r"(?:File\s*)?Size\s*:?\s*([\d.,]+\s*(?:GB|MB))", txt, re.I)
+    ver = re.search(r"\bVersion\s*:?\s*(v?\d+(?:\.\d+)+)", txt, re.I)
+    return {"id": ", ".join(ids[:3]), "poster": poster,
+            "size": size.group(1).strip() if size else "", "version": ver.group(1) if ver else ""}
+
+
+def _mark_saved(host, url, state):
+    try:
+        items, k, changed = _saved(host), _skey(url), False
+        for it in items:
+            if _skey(it.get("url")) == k and SAVED_RANK.get(state, 0) > SAVED_RANK.get(it.get("state"), 0):
+                it["state"] = state
+                changed = True
+        if changed:
+            host.store.set(SAVED_KEY, items)
+    except Exception:
+        pass
+
+
+def saved_screen(host, query=""):
+    _close_web()
+    items = _saved(host)
+    host.title("Saved games (%d)" % len(items))
+    q = host.input("Search name or ID", text=query)
+    host.button("Search", lambda: host.replace(saved_screen, q.text.strip()))
+    host.status()
+    needle = (query or "").lower()
+    shown = [it for it in items if not needle or needle in (str(it.get("title")) + " " + str(it.get("id"))).lower()]
+    if not items:
+        host.text("The list is empty. Open a game in \"Browse dlpsgame.com\" and tap \"Add to saved list\".")
+    elif not shown:
+        host.text("Nothing matches.")
+    for it in shown[:25]:
+        meta = " | ".join(x for x in (it.get("id"), it.get("version"), it.get("size"),
+                                       SAVED_NAME.get(it.get("state"), "Added")) if x)
+        host.text("%s\n%s" % (it.get("title") or "Game", meta))
+        u = it.get("url")
+        host.row([("Get links", lambda u=u: host.show(run, u)),
+                  ("Open page", lambda u=u: host.open_url(u))])
+        host.row([("Next status", lambda u=u: _cycle_saved(host, u, query)),
+                  ("Remove", lambda u=u: _remove_saved(host, u, query))])
+    if len(shown) > 25:
+        host.text("Showing 25 of %d. Use the search to narrow it." % len(shown))
+    host.back_button("Back")
+
+
+def _cycle_saved(host, url, query):
+    items, k = _saved(host), _skey(url)
+    order = ("added", "links", "downloaded")
+    for it in items:
+        if _skey(it.get("url")) == k:
+            it["state"] = order[(order.index(it.get("state")) + 1) % 3] if it.get("state") in order else "links"
+    host.store.set(SAVED_KEY, items)
+    host.replace(saved_screen, query)
+
+
+def _remove_saved(host, url, query):
+    k = _skey(url)
+    host.store.set(SAVED_KEY, [it for it in _saved(host) if _skey(it.get("url")) != k])
+    host.replace(saved_screen, query)
 
 
 # ---- Export all hosts (WebView) -> private repo yt-exports (group=dlpsgame in meta.json) ----
