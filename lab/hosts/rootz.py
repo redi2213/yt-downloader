@@ -17,13 +17,16 @@ DOMAINS = ("rootz.so",)
 WAIT = 200   # the page makes you wait ~2 min (rateLimitSeconds=120) before the Download button turns on
 NEEDS_HTML = True    # a failed run saves the page html (buttons/timer) in config/diag-results
 CLICK_EACH = True    # the button appears after the page's own request; the click is repeated every few seconds
-CLICK_JS = r"""(function(){var all=[].slice.call(document.querySelectorAll('button,a,[role=button]'));
+CLICK_JS = r"""(function(){if(window.__ytb&&!window.__ytbN){window.__ytbN=1;var po=window.open;
+window.open=function(u){try{window.__ytb.push({type:'open',method:'GET',url:String(u),status:0,resp:JSON.stringify({url:String(u)})});}catch(e){}return null;};
+document.addEventListener('click',function(ev){try{var a=ev.target&&ev.target.closest&&ev.target.closest('a[href]');if(a){window.__ytb.push({type:'a',method:'GET',url:a.href,status:0,resp:JSON.stringify({url:a.href})});}}catch(e){}},true);}
+var all=[].slice.call(document.querySelectorAll('button,a,[role=button]'));
 var ok=all.filter(function(e){var t=(e.innerText||'').trim();
 return t.length>0&&t.length<=40&&/download/i.test(t)&&!/premium|upgrade|app|plan|buy|login|sign/i.test(t)&&!e.disabled&&e.getAttribute('aria-disabled')!=='true';});
 var b=ok.filter(function(e){return /^\s*download\s*$/i.test(e.innerText||'');})[0]||ok[0];
 if(b){b.click();return 'clicked '+(b.innerText||'').trim().slice(0,20);}return 'none';})()"""
 
-_SKIP = re.compile(r"plausible\.io|getclicky|google|doubleclick|vercel|cloudinay|analytics", re.I)
+_SKIP = re.compile(r"plausible\.io|getclicky|google|doubleclick|vercel|cloudinay|analytics|255md\.com", re.I)
 _KEYS = ("url", "downloadUrl", "download_url", "directUrl", "direct_url", "link", "downloadLink")
 
 
@@ -66,7 +69,13 @@ def extract(dump):
         except ValueError:
             continue
         for u in _links(j):
-            if not re.match(r"https?://(www\.)?rootz\.so/d/", u):
+            if _SKIP.search(u):
+                continue
+            if not re.match(r"https?://(www\.)?rootz\.so/", u):
                 name = _file_name(j) or unquote_plus(urlparse(u).path.rstrip("/").rsplit("/", 1)[-1])
                 return {"direct": u, "name": name, "note": "Rootz link; the free speed is capped by the site."}
+    u = str(dump.get("url") or "")
+    h = (urlparse(u).hostname or "").lower()
+    if re.match(r"https?://", u, re.I) and h and not h.endswith("rootz.so") and not _SKIP.search(u) and len(urlparse(u).path) > 1:
+        return {"direct": u, "name": unquote_plus(urlparse(u).path.rstrip("/").rsplit("/", 1)[-1]), "note": "Rootz moved the page to this link."}
     return None
