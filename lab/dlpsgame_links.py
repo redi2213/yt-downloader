@@ -45,7 +45,7 @@ A_RE = re.compile(r"<a\b([^>]*)>(.*?)</a>", re.I | re.S)
 TAG_RE = re.compile(r"<[^>]+>")
 
 
-W = {"web": None, "keep": [], "watch": None, "err": None, "title": "", "ua": ""}
+W = {"web": None, "keep": [], "watch": None, "err": None, "title": "", "ua": "", "gen": 0}
 WV = {}               # host -> {"cookie", "ua"}: Cloudflare cookie made by this phone's WebView
 CF = {"need": None}   # (host, url) when a middle page was blocked by Cloudflare
 
@@ -463,6 +463,7 @@ def _save(host, text):
 # ---- screens ----
 
 def build(host):
+    _close_web()
     host.title("DLPSGame links (this phone)")
     host.text("Give a dlpsgame.com game page link. The phone opens the middle pages by itself and shows the real "
               "file-host links and the password. If downloadgameps3.net shows a Cloudflare check, pass it once in the "
@@ -481,6 +482,7 @@ def build(host):
 
 
 def run(host, page, retried=False):
+    _close_web()
     host.title("Getting the links")
     host.status()
     host.set_status("Reading the game page and the middle pages... (about 10-30 seconds)")
@@ -539,6 +541,7 @@ def _top_px(anchor):
 
 
 def _close_web():
+    W["gen"] += 1
     wv, W["web"] = W["web"], None
     if wv is None:
         return
@@ -571,10 +574,9 @@ def _watch(host):
     epoch = host._epoch
 
     def check(dt):
-        if W["web"] is None:
-            return False
         if host._epoch != epoch:
             _close_web()
+            W["watch"] = None
             return False
     W["watch"] = Clock.schedule_interval(check, 0.4)
 
@@ -583,6 +585,7 @@ def _open_web(host, anchor, url, cf_host):
     from kivy.core.window import Window
     a = host.android()
     _close_web()
+    gen = W["gen"]
     top = _top_px(anchor)
     height = max(200, int(Window.height) - top)
     WebView = a.autoclass("android.webkit.WebView")
@@ -592,6 +595,8 @@ def _open_web(host, anchor, url, cf_host):
     activity = a.activity
 
     def make():
+        if W["gen"] != gen:      # closed before the view was made
+            return
         wv = WebView(activity)
         st = wv.getSettings()
         st.setJavaScriptEnabled(True)
@@ -650,6 +655,7 @@ def cf_screen(host, page, cf_host, cf_url):
         st["done"] = True
         _close_web()
         host.back()
+    host.button("Close window", cancel)
     anchor = host.back_button("Back (cancel)", to=cancel)
     _watch(host)
     host.after(0.4, lambda: _open_web(host, anchor, cf_url, cf_host))
@@ -671,6 +677,7 @@ def cf_screen(host, page, cf_host, cf_url):
         if el > 3 and "cf_clearance=" in ck and title and "just a moment" not in title:
             st["done"] = True
             WV[cf_host] = {"cookie": ck, "ua": W["ua"]}
+            _close_web()
             host.set_status("Check passed. Trying the links again...")
             host.after(0.3, lambda: host.replace(run, page, True))
         elif el > 90:
@@ -683,6 +690,7 @@ def cf_screen(host, page, cf_host, cf_url):
 
 
 def cf_failed(host, page, cf_host, cf_url):
+    _close_web()
     host.title("Cloudflare check not passed")
     host.text("The check did not finish in 90 seconds. Try again (a VPN on/off change can help), "
               "or make a Full page export in the Browser.")
@@ -691,6 +699,7 @@ def cf_failed(host, page, cf_host, cf_url):
 
 
 def show_error(host, msg, report, saved):
+    _close_web()
     host.title("Failed")
     host.text(msg)
     host.text(saved)
@@ -701,6 +710,7 @@ def show_error(host, msg, report, saved):
 
 
 def show_results(host, res, report, saved):
+    _close_web()
     host.title("%s (%d link)" % (res["title"], res["count"]))
     host.text(saved)
     allrows = [r for g in res["groups"] for r in g["rows"]]
