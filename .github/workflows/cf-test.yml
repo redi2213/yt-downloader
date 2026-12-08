@@ -1,0 +1,11 @@
+name: cf-test
+on: workflow_dispatch
+jobs:
+  t:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in https://downloadgameps3.net/ https://downloadgameps3.net/archives/55546 https://dlpsgame.com/action-henk-ps4-pkg/; do
+            code=$(curl -s -o /tmp/o.html -w '%{http_code}' -A 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36' -H 'Accept-Language: en-US' "$u")
+            echo "RESULT $u code=$code bytes=$(wc -c </tmp/o.html) challenge=$(grep -c 'Just a moment' /tmp/o.html)"
+          done
