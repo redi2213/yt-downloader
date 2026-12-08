@@ -1,8 +1,8 @@
 {
  "api": 1,
  "app_version": "2.93",
- "built": "2026-12-08T13:22:04Z",
- "commit": "f83a9ddee8206203c4a8738d11bb4b2588806246",
+ "built": "2026-12-08T17:38:28Z",
+ "commit": "f045b9988bf1a688ea42d8bb73c5b50cba83abc5",
  "files": {
   "api/appearance_prefs.py": {
    "sha256": "5a1ca22f309d592632557729e9eea4b7ffcfe5bd88b917ce7e1d8e461591dfa5",
@@ -77,8 +77,8 @@
    "size": 690
   },
   "api/github/workflows.py": {
-   "sha256": "451113eb2e798b72d9b850e6b03de6e30fbbb8cfad3ff6a126f9eba3ac6c28e4",
-   "size": 19169
+   "sha256": "9052d9812596b9044c8045ad2ec03a3826666999ba267c060d9ce97bf6fe3f82",
+   "size": 21363
   },
   "api/mornye.py": {
    "sha256": "af3563fbcdce370e6b4f6a84fb9caaec62e98d73d884e9a9094bafef7e96f6fd",
@@ -628,5 +628,5 @@
  "kind": "app",
  "native_api": 1,
  "schema": 1,
- "version": "20261208.132204-f83a9dd"
+ "version": "20261208.173828-f045b99"
 }
