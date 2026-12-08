@@ -84,6 +84,8 @@ def status_word(status, conclusion=None):
             return "cancelled", "other"
         if conclusion == "skipped":
             return "skipped", "other"
+        if conclusion == "action_required":
+            return "needs approval", "waiting"
         return (conclusion or "done"), "other"
     if status == "in_progress":
         return "RUNNING", "running"

@@ -1,8 +1,8 @@
 {
  "api": 1,
  "app_version": "2.93",
- "built": "2026-12-08T17:38:28Z",
- "commit": "f045b9988bf1a688ea42d8bb73c5b50cba83abc5",
+ "built": "2026-12-08T17:38:38Z",
+ "commit": "e43e5be6d7c834352dd9f0af6af86e4598616f69",
  "files": {
   "api/appearance_prefs.py": {
    "sha256": "5a1ca22f309d592632557729e9eea4b7ffcfe5bd88b917ce7e1d8e461591dfa5",
@@ -265,8 +265,8 @@
    "size": 234
   },
   "core/run_labels.py": {
-   "sha256": "3a95fb1b6d226eaf5a6e608255928e29ba11277640d06be8dad8969e2176e8dc",
-   "size": 5489
+   "sha256": "e07688aa7951eeabc823250195bfecd98a6f1279efaf8e9df2d4d13b90209bd2",
+   "size": 5580
   },
   "core/run_log.py": {
    "sha256": "b16e88f38f15d5168ce454500e3780defe6cca43803ce1dadf50ac8fc6cbd8f5",
@@ -521,8 +521,8 @@
    "size": 2261
   },
   "services/download_service.py": {
-   "sha256": "bb18dfeb1a228304add9b476ecac55ccc58925cca25ecb84a48dc11bb7c6e419",
-   "size": 10461
+   "sha256": "8c01de4b39e514c9647183c5880780c55c95c7b298aadea4e8ea3cf0e583fd77",
+   "size": 10515
   },
   "services/error_help_service.py": {
    "sha256": "75e0e05c9fbb1bb85aebbd8612c0b6079909feaaf3901e170d35c1a77cadd4c3",
@@ -628,5 +628,5 @@
  "kind": "app",
  "native_api": 1,
  "schema": 1,
- "version": "20261208.173828-f045b99"
+ "version": "20261208.173838-e43e5be"
 }
