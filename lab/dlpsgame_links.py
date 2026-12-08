@@ -1029,6 +1029,8 @@ def direct_screen(host, hn, url):
     def cancel():
         st["stop"] = True
         _close_web()
+        if st.get("dump"):          # cancelled by hand: still keep the last page seen
+            _save_failed_dump(host, ad, st["dump"])
         host.back()
     host.button("Close window", cancel)
     anchor = host.back_button("Back (cancel)", to=cancel)
