@@ -48,6 +48,7 @@ TAG_RE = re.compile(r"<[^>]+>")
 W = {"web": None, "keep": [], "watch": None, "err": None, "title": "", "ua": "", "gen": 0}
 WV = {}               # host -> {"cookie", "ua"}: Cloudflare cookie made by this phone's WebView
 CF = {"need": None}   # (host, url) when a middle page was blocked by Cloudflare
+WHD = {}              # middle page url -> last HTML read from the browser view (debug copy, even without links)
 WH = {}               # middle page url -> its HTML, read from the phone's browser view (a plain GET gets HTTP 403)
 PAGE_JS = r"""JSON.stringify({html:document.documentElement.outerHTML,url:location.href,title:document.title})"""
 
@@ -525,8 +526,8 @@ def run(host, page, retried=False):
                 log.append(traceback.format_exc())
         report = _report(host, page, log, result, error)
         saved = _save(host, report)
-        if result is not None and not result["count"] and WH:      # no host link found: keep the page for debugging
-            saved += " | " + _save_path(host, "diag-results/dlpsgame-middle.html", list(WH.values())[-1])
+        if result is not None and not result["count"] and (WHD or WH):      # no host link found: keep the page for debugging
+            saved += " | " + _save_path(host, "diag-results/dlpsgame-middle.html", list((WHD or WH).values())[-1])
         return {"result": result, "error": error, "report": report, "saved": saved,
                 "cf": CF["need"]}
 
@@ -676,7 +677,7 @@ def cf_screen(host, page, cf_host, cf_url):
         host.back_button("Back")
         return
     W["title"] = ""
-    st = {"t0": time.time(), "done": False, "grab": 0.0, "poll": 0.0}
+    st = {"t0": time.time(), "done": False, "grab": 0.0, "poll": 0.0, "reload": 0}
     CF["tries"] = CF.get("tries", 0) + 1
     host.title("Cloudflare check")
     host.status()
@@ -711,6 +712,16 @@ def cf_screen(host, page, cf_host, cf_url):
             html = str(pg.get("html") or "") if pg else ""
             ok = len(html) > 500 and "just a moment" not in str(pg.get("title") or "").lower()
             rows = parse_middle(expand(html))[0] if ok else []
+            at = urlparse(str(pg.get("url") or "")).path.rstrip("/") if pg else ""
+            want = urlparse(cf_url).path.rstrip("/")
+            if ok and not rows and want and at != want and st["reload"] < 2 and waited >= 6:
+                st["reload"] += 1      # after the check the site may send the browser to its home page: ask for the page again
+                st["grab"] = st["poll"] = time.time()
+                W["page"] = None
+                wv = W["web"]
+                _ui(lambda: wv.loadUrl(cf_url))
+                host.set_status("The site opened %s instead of %s. Opening the page again (%d)..." % (at or "/", want, st["reload"]))
+                return
             if not rows and waited < 25:      # the page builds its link block with JS: wait for the host links
                 if time.time() - st["poll"] >= 2.0:
                     st["poll"] = time.time()
@@ -720,7 +731,10 @@ def cf_screen(host, page, cf_host, cf_url):
                 return
             st["done"] = True
             if ok:
-                WH[cf_url] = html
+                WHD[cf_url] = "<!-- loaded url: %s | wanted: %s | links: %d -->\n%s" % (
+                    str(pg.get("url") or "")[:200], cf_url[:200], len(rows), html)
+                if rows:        # a page without host links is never reused as the middle page
+                    WH[cf_url] = html
             WV[cf_host] = {"cookie": ck, "ua": W["ua"]}
             _close_web()
             host.set_status("Page read. Getting the links...")
