@@ -12,6 +12,8 @@ from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.label import Label
+from kivy.uix.modalview import ModalView
+from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 from kivy.uix.widget import Widget
 
@@ -25,20 +27,34 @@ from services import browser_service
 START_PAGE = "https://www.google.com"
 
 
+def _tab_manager(nav):
+    """The app's TabManager (screens/tabs.py). ``nav.app`` here is the TabShell of this tab, which has no ``tabs``:
+    the manager is ``shell.manager`` (the whole App has it as ``tabs``)."""
+    app = getattr(nav, "app", None)
+    for name in ("manager", "tabs"):
+        mgr = getattr(app, name, None)
+        if mgr is not None and hasattr(mgr, "open_overlay"):
+            return mgr
+    return None
+
+
 def _app_tab_count(nav, state):
     try:
-        return len(nav.app.tabs.tabs)
+        mgr = _tab_manager(nav)
+        if mgr is not None:
+            return len(mgr.tabs)
     except Exception:
-        return state.tabs.count()
+        pass
+    return state.tabs.count()
 
 
 def _open_app_tabs(nav, br, state):
-    """The Tabs button: the app's tabs (screens/tabs.py). The native WebView would cover the list, so it is hidden
-    first; it comes back when the list is closed without switching (a switch restores it through TabManager)."""
-    try:
-        mgr = nav.app.tabs
-        shell = mgr.active
-    except Exception:
+    """The App tab button: the app's tabs (screens/tabs.py), not the browser's own tabs (the Browser tab button).
+    The native WebView would cover the list, so it is hidden first; it comes back when the list is closed without
+    switching (a switch restores it through TabManager)."""
+    mgr = _tab_manager(nav)
+    shell = getattr(mgr, "active", None)
+    if mgr is None or shell is None:
         browser_pages.open_tabs(nav)        # an older app without app tabs
         return
     try:
@@ -62,6 +78,92 @@ def _open_app_tabs(nav, br, state):
     overlay["dlg"].bind(on_dismiss=closed)
 
 
+_QP_KEY = "browser_quick_profile"       # one choice for the whole browser (not per profile)
+
+
+def _profile_btn_on():
+    """Browser settings > the Profile button next to Go. On unless it was switched off."""
+    try:
+        from api.github.auth import _settings_store as st
+        if st.exists(_QP_KEY):
+            return st.get(_QP_KEY).get("data") != "off"
+    except Exception:
+        pass
+    return True
+
+
+def _set_profile_btn(on):
+    try:
+        from api.github.auth import _settings_store as st
+        st.put(_QP_KEY, data="on" if on else "off")
+    except Exception:
+        pass
+
+
+def _quick_profile_button(nav, br):
+    """The small Profile button next to Go (the name of the active profile), or None when it is switched off."""
+    try:
+        if not _profile_btn_on() or not android_browser.profiles_supported():
+            return None
+        cur = browser_profiles.profiles().current()
+        btn = browser_profiles._colored(cur["name"][:7], cur["color"], cur["name"], size_hint_x=0.14)
+        btn.bind(on_press=lambda i: _open_profile_picker(nav, br))
+        return btn
+    except Exception:
+        return None
+
+
+def _open_profile_picker(nav, br):
+    """Quick profile switch: the list of profiles. The native WebView would cover it, so it is hidden first; it
+    comes back when the list is closed without a choice."""
+    try:
+        pf = browser_profiles.profiles()
+        entries = pf.entries()
+    except Exception:
+        return
+    br.hide()
+    chosen = {"pid": None}
+    dlg = ModalView(size_hint=(0.9, 0.8), background="", background_color=(0.13, 0.10, 0.09, 1))
+    box = BoxLayout(orientation="vertical", padding=dp(12), spacing=GAP)
+    box.add_widget(Label(text="Switch profile", size_hint_y=None, height=BTN_H))
+    scroll = ScrollView()
+    lst = BoxLayout(orientation="vertical", spacing=GAP, size_hint_y=None)
+    lst.bind(minimum_height=lst.setter("height"))
+    scroll.add_widget(lst)
+    box.add_widget(scroll)
+
+    def pick(pid):
+        chosen["pid"] = pid
+        dlg.dismiss()
+
+    for e in entries:
+        btn = browser_profiles._colored(browser_profiles._tag(e, e["id"] == pf.active_id), e["color"], e["name"],
+                                        size_hint_y=None, height=BTN_H)
+        btn.bind(on_press=lambda b, pid=e["id"]: pick(pid))
+        lst.add_widget(btn)
+    close_btn = Button(text="Close", size_hint_y=None, height=BTN_H)
+    close_btn.bind(on_press=lambda b: dlg.dismiss())
+    box.add_widget(close_btn)
+    dlg.add_widget(box)
+
+    def closed(*_a):
+        def after(_dt):
+            if nav.browser is not br:
+                return
+            pid = chosen["pid"]
+            if pid is None or pid == pf.active_id:
+                br.show(True)               # nothing was chosen: put the page back
+                return
+            if browser_profiles.activate(nav, pid):
+                br.show(True)
+            else:
+                nav.show_browser()          # the page is built again in the other profile
+        Clock.schedule_once(after, 0.3)
+
+    dlg.bind(on_dismiss=closed)
+    dlg.open()
+
+
 def _is_start(u):
     """The default start page (google.com home, no query): what a tab must not end up on by mistake."""
     u = (u or "").split("#")[0].strip().lower()
@@ -82,6 +184,7 @@ _KIND = {"video": "Video file", "audio": "Audio file", "hls": "HLS stream", "das
          "custom": "Custom file", "other": "Unknown file"}
 _CAT_LABEL = {"video": "Videos", "audio": "Audio", "archive": "Archives", "apk": "APK files",
               "pkg": "Packages", "doc": "Documents", "custom": "Custom", "other": "Other"}
+_PROFBTN_TEXT = {True: "Profile button next to Go: ON", False: "Profile button next to Go: OFF"}
 _CUSTOM_ERRORS = {"invalid": "Not a valid extension (letters and digits only, up to 8)",
                   "builtin": "This type is already built in", "duplicate": "Already in the list"}
 
@@ -89,7 +192,7 @@ _CUSTOM_ERRORS = {"invalid": "Not a valid extension (letters and digits only, up
 def build(nav, url=None):
     nav.clear()
     try:
-        nav.app.show_topbar(False)      # the page has its own bar; Home and App tabs are in the browser Menu
+        nav.app.show_topbar(False)      # the page has its own bar; Home is in the browser Menu
     except Exception:
         pass
     if not android_browser.supported():
@@ -110,20 +213,26 @@ def build(nav, url=None):
 
     bar = BoxLayout(orientation="vertical", size_hint_y=None, height=2 * BTN_H + GAP, spacing=GAP)
     row1 = BoxLayout(orientation="horizontal", size_hint_y=None, height=BTN_H, spacing=GAP)
-    url_box = TextInput(text=sess.page or tab.get("url") or "", hint_text="Search or type a link", multiline=False, size_hint_x=0.40)
-    copy_btn = Button(text="Copy", size_hint_x=0.14)
-    go_btn = Button(text="Go", size_hint_x=0.16)
-    apptab_btn = Button(text=f"App tab ({_app_tab_count(nav, state)})", size_hint_x=0.30)
+    quick_profile = _quick_profile_button(nav, br)      # None when switched off in Browser settings
+    q = quick_profile is not None
+    url_box = TextInput(text=sess.page or tab.get("url") or "", hint_text="Search or type a link", multiline=False, size_hint_x=0.30 if q else 0.40)
+    copy_btn = Button(text="Copy", size_hint_x=0.12 if q else 0.14)
+    go_btn = Button(text="Go", size_hint_x=0.12 if q else 0.16)
+    apptab_btn = Button(text=f"App tab ({_app_tab_count(nav, state)})", size_hint_x=0.32 if q else 0.30)
     row1.add_widget(url_box)
     row1.add_widget(copy_btn)
     row1.add_widget(go_btn)
+    if q:
+        row1.add_widget(quick_profile)
     row1.add_widget(apptab_btn)
     row2 = BoxLayout(orientation="horizontal", size_hint_y=None, height=BTN_H, spacing=GAP)
     buttons = {}
-    for key, text, width in (("back", "<", 0.10), ("forward", ">", 0.10), ("reload", "Reload", 0.24),
-                             ("menu", "Menu", 0.28), ("close", "Close", 0.28)):
+    for key, text, width in (("back", "<", 0.07), ("forward", ">", 0.07), ("reload", "Reload", 0.17),
+                             ("btabs", f"Browser tab ({state.tabs.count()})", 0.30),
+                             ("menu", "Menu", 0.20), ("close", "Close", 0.19)):
         buttons[key] = Button(text=text, size_hint_x=width)
         row2.add_widget(buttons[key])
+    buttons["btabs"].font_size = "13sp"
     buttons["tabs"] = apptab_btn            # the app's tabs (named "App tab": the browser has its own tabs in Menu)
     bar.add_widget(row1)
     bar.add_widget(row2)
@@ -151,6 +260,7 @@ def build(nav, url=None):
     buttons["forward"].bind(on_press=lambda i: br.forward())
     buttons["reload"].bind(on_press=lambda i: br.reload())
     buttons["tabs"].bind(on_press=lambda i: _open_app_tabs(nav, br, state))
+    buttons["btabs"].bind(on_press=lambda i: browser_pages.open_tabs(nav))     # the browser's own tabs
     buttons["menu"].bind(on_press=lambda i: browser_pages.open_menu(nav))
     buttons["close"].bind(on_press=lambda i: (state.flush(), nav.show_home()))
 
@@ -1084,6 +1194,17 @@ def build_settings(nav, back, back_text, note=""):
         nav.add(browser_profiles.entry_button(nav, back, back_text))        # the only place profiles are switched
     except Exception:
         pass
+    pbtn = Button(text=_PROFBTN_TEXT[_profile_btn_on()], size_hint_y=None, height=BTN_H)
+
+    def flip_pbtn(_i):
+        on = not _profile_btn_on()
+        _set_profile_btn(on)
+        pbtn.text = _PROFBTN_TEXT[on]
+
+    pbtn.bind(on_press=flip_pbtn)
+    nav.add(pbtn)
+    nav.add(wrapped_label("The Profile button next to Go opens the list of profiles for a quick switch. "
+                          "The bar changes the next time the browser page opens."))
     _about_block(nav, back, back_text, note)
     nav.add(wrapped_label("Start mode (download / upload)"))
     mode_btn = Button(text=_RUN_TEXT[run_mode()], size_hint_y=None, height=BTN_H)
