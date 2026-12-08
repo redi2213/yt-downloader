@@ -183,6 +183,7 @@ public class BrowserHelper {
         ui(new Runnable() {
             public void run() {
                 try { cm().flush(); } catch (Throwable t) { }
+                endCover();
                 if (web != null) {
                     try { web.stopLoading(); } catch (Throwable t) { }
                     ViewGroup p = (ViewGroup) web.getParent();
@@ -496,6 +497,7 @@ public class BrowserHelper {
             public void run() {
                 visible = v;
                 if (web != null) web.setVisibility(v ? View.VISIBLE : View.GONE);
+                if (cover != null) cover.setVisibility(v && coverOn ? View.VISIBLE : View.GONE);
                 applyBadge();
             }
         });
@@ -1091,8 +1093,71 @@ public class BrowserHelper {
         new java.util.HashMap<String, android.os.Bundle>();
     private static boolean clearPending = false;   // UI thread only: the next finished page empties the back stack
 
+    // A tab switch shows the tab's last picture over the WebView until the page is painted (the WebView would
+    // otherwise keep the old tab on screen for seconds), and restores from the cache first so it comes back fast.
+    private static android.widget.ImageView cover;   // UI thread only
+    private static boolean coverOn = false;
+    private static boolean cacheFirst = false;
+    private static int coverToken = 0;
+
+    private static void setCacheFirst(boolean on) {
+        cacheFirst = on;
+        try {
+            if (web != null) web.getSettings().setCacheMode(on ? WebSettings.LOAD_CACHE_ELSE_NETWORK : WebSettings.LOAD_DEFAULT);
+        } catch (Throwable t) { }
+    }
+
+    private static void hideCover() {
+        coverToken++;
+        coverOn = false;
+        if (cover != null) cover.setVisibility(View.GONE);
+    }
+
+    private static void endCover() {
+        hideCover();
+        if (cacheFirst) setCacheFirst(false);
+    }
+
+    private static void showCover(String thumb) {
+        hideCover();
+        if (activity == null || web == null || thumb == null || thumb.length() == 0) return;
+        try {
+            if (!new java.io.File(thumb).isFile()) return;
+            Bitmap bm = android.graphics.BitmapFactory.decodeFile(thumb);
+            if (bm == null) return;
+            if (cover == null) {
+                cover = new android.widget.ImageView(activity);
+                cover.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+                cover.setBackgroundColor(Color.WHITE);
+                FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+                lp.topMargin = topPx;
+                activity.addContentView(cover, lp);
+            } else if (cover.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                FrameLayout.LayoutParams lp2 = (FrameLayout.LayoutParams) cover.getLayoutParams();
+                lp2.topMargin = topPx;
+                cover.setLayoutParams(lp2);
+            }
+            cover.setImageBitmap(bm);
+            cover.setVisibility(web.getVisibility() == View.VISIBLE ? View.VISIBLE : View.GONE);
+            cover.bringToFront();
+            coverOn = true;
+            final int token = ++coverToken;
+            web.postDelayed(new Runnable() {
+                public void run() { if (token == coverToken) endCover(); }
+            }, 8000);
+        } catch (Throwable t) {
+            coverOn = false;
+        }
+    }
+
     /** Leaves tab `from` (its page state is kept) and shows tab `to`: its saved state, else a fresh load of `url`. */
     public static void switchTab(final String from, final String to, final String url) {
+        switchTab(from, to, url, "");
+    }
+
+    /** Same, with the picture (JPEG path) of tab `to`: shown over the view until the new page is painted. */
+    public static void switchTab(final String from, final String to, final String url, final String thumb) {
         synchronized (LOCK) {
             seen.clear();
             pending.clear();
@@ -1111,9 +1176,14 @@ public class BrowserHelper {
                     tabStates.put(from, b);
                 }
                 android.os.Bundle saved = tabStates.get(to);
-                if (saved != null && web.restoreState(saved) != null) {
-                    canBack = web.canGoBack();
-                    return;
+                showCover(thumb);
+                if (saved != null) {
+                    setCacheFirst(true);
+                    if (web.restoreState(saved) != null) {
+                        canBack = web.canGoBack();
+                        return;
+                    }
+                    setCacheFirst(false);
                 }
                 clearPending = true;
                 web.loadUrl(url);
@@ -1513,11 +1583,13 @@ public class BrowserHelper {
 
         @Override
         public void onPageCommitVisible(WebView v, String url) {
+            if (coverOn) hideCover();
             applyPageTools(v);
         }
 
         @Override
         public void onPageFinished(WebView v, String url) {
+            if (coverOn || cacheFirst) endCover();
             applyPageTools(v);
             String t = v.getTitle();
             pageTitle = t == null ? "" : t;
