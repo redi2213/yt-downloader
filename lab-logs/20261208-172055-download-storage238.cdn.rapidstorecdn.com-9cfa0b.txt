@@ -1,0 +1,43 @@
+Lab link failure log
+mode: download
+time (UTC): 2026-12-08 17:20:55
+workflow: Lab Download Release
+run: https://github.com/redi2213/yt-downloader/actions/runs/48116889262
+commit: 08b5755
+url: https://storage238.cdn.rapidstorecdn.com/ce/ce6a246949f4ee89c76f1762c61e5d09/5468652e496e737469747574652e5330314530312e343830702e5745422e444c2e4475626c652e4d794d6f76697a2e6d7034/722X2B/1796923055/bdf7cec668932c64138cb7641138e83c15dcdc==/195.54.160.133/1150/
+title: 
+error: yt-dlp: ERROR: [generic] 1150: Unable to download webpage: SocksHTTPSConnectionPool(host='storage238.cdn.rapidstorecdn.com', port=443): Read timed out. (read timeout=15.0) (caused by TransportError("SocksHTTPSConnectionPool(host='storage238.cdn.rapidstorecdn.com', port=443): Read timed out. (read timeout=15.0)"))
+method: yt-dlp
+proxy: socks5://127.0.0.1:10813
+
+---- console output for this link (the end) ----
+
+>>> Trying (direct, GitHub IP)
+  [yt-dlp] ...
+  [yt-dlp] fail: yt-dlp: no media urls
+
+>>> Racing 4 proxies (the first that works wins)
+  [race] socks5://102.0.14.42:1080: yt-dlp: ERROR: [generic] 1150: Unable to download webpage: SocksHTTPSConnection(host='storage238.cdn.rapidstorecdn.com', port=443): Failed to establish a new connection: [Errno 111] Connection refused (caused by TransportError("SocksHTTPSConnection(host='storage238.cdn.rapidstorecdn.com', port=443): Failed to establish a new connection: [Errno 111] Connection refused"))
+  [race] socks5://103.119.237.60:1080: yt-dlp: no media urls
+  [race] socks5://103.136.107.70:1080: yt-dlp: ERROR: [generic] 1150: Unable to download webpage: (<SocksHTTPSConnection(host='storage238.cdn.rapidstorecdn.com', port=443) at 0x7672ca184050>, 'Connection to storage238.cdn.rapidstorecdn.com timed out. (connect timeout=15.0)') (caused by TransportError("(<SocksHTTPSConnection(host='storage238.cdn.rapidstorecdn.com', port=443) at 0x7672ca184050>, 'Connection to storage238.cdn.rapidstorecdn.com timed out. (connect timeout=15.0)')"))
+  [race] socks5://103.13.19.219:10808: yt-dlp: ERROR: [generic] 1150: Unable to download webpage: (<SocksHTTPSConnection(host='storage238.cdn.rapidstorecdn.com', port=443) at 0x769731154080>, 'Connection to storage238.cdn.rapidstorecdn.com timed out. (connect timeout=15.0)') (caused by TransportError("(<SocksHTTPSConnection(host='storage238.cdn.rapidstorecdn.com', port=443) at 0x769731154080>, 'Connection to storage238.cdn.rapidstorecdn.com timed out. (connect timeout=15.0)')"))
+
+>>> Trying config socks5://127.0.0.1:10811
+  [yt-dlp] ...
+  [yt-dlp] fail: yt-dlp: no media urls
+
+>>> Trying config socks5://127.0.0.1:10812
+  [yt-dlp] ...
+  [yt-dlp] fail: yt-dlp: ERROR: [generic] 1150: Unable to download webpage: SocksHTTPSConnectionPool(host='storage238.cdn.rapidstorecdn.com', port=443): Read timed out. (read timeout=15.0) (caused by TransportError("SocksHTTPSConnectionPool(host='storage238.cdn.rapidstorecdn.com', port=443): Read timed out. (read timeout=15.0)"))
+
+>>> Trying config socks5://127.0.0.1:10813
+  [yt-dlp] ...
+  [yt-dlp] fail: yt-dlp: ERROR: [generic] 1150: Unable to download webpage: SocksHTTPSConnectionPool(host='storage238.cdn.rapidstorecdn.com', port=443): Read timed out. (read timeout=15.0) (caused by TransportError("SocksHTTPSConnectionPool(host='storage238.cdn.rapidstorecdn.com', port=443): Read timed out. (read timeout=15.0)"))
+=======================================================
+unknown
+=======================================================
+URL    : https://storage238.cdn.rapidstorecdn.com/ce/ce6a246949f4ee89c76f1762c61e5d09/5468652e496e737469747574652e5330314530312e343830702e5745422e444c2e4475626c652e4d794d6f76697a2e6d7034/722X2B/1796923055/bdf7cec668932c64138cb7641138e83c15dcdc==/195.54.160.133/1150/
+Method : yt-dlp
+Proxy  : socks5://127.0.0.1:10813
+ERROR  : yt-dlp: ERROR: [generic] 1150: Unable to download webpage: SocksHTTPSConnectionPool(host='storage238.cdn.rapidstorecdn.com', port=443): Read timed out. (read timeout=15.0) (caused by TransportError("SocksHTTPSConnectionPool(host='storage238.cdn.rapidstorecdn.com', port=443): Read timed out. (read timeout=15.0)"))
+
