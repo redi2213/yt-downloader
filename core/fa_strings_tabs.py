@@ -3,6 +3,12 @@
 TB_EXACT = {
     "Tabs": "تب\u200cها",
     "App tab": "تب اپ",
+    "Browser tab": "تب مرورگر",
+    "Switch profile": "تعویض پروفایل",
+    "Profile button next to Go: ON": "دکمه‌ی پروفایل کنار Go: روشن",
+    "Profile button next to Go: OFF": "دکمه‌ی پروفایل کنار Go: خاموش",
+    "The Profile button next to Go opens the list of profiles for a quick switch. The bar changes the next time the browser page opens.":
+        "دکمه‌ی پروفایل کنار Go فهرست پروفایل‌ها را برای تعویض سریع باز می‌کند. نوار دفعه‌ی بعدی که صفحه‌ی مرورگر باز شود عوض می‌شود.",
     "New tab": "تب جدید",
     "Close tab": "بستن تب",
     "Close the tab": "بستن تب",
@@ -26,6 +32,7 @@ TB_EXACT = {
 TB_PATTERNS = [
     (r"Tabs \((\d+)\)(.*)", "تب\u200cها ({0}){1}"),
     (r"App tab \((\d+)\)(.*)", "تب اپ ({0}){1}"),
+    (r"Browser tab \((\d+)\)(.*)", "تب مرورگر ({0}){1}"),
     (r"Status: running (\d+)%", "وضعیت: در حال اجرا {0}٪"),
     (r"Close tab (\d+): (.+)", "بستن تب {0}: {1}"),
     (r"Up to (\d+) tabs are open", "حداکثر {0} تب باز است"),
