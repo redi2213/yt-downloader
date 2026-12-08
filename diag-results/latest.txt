@@ -1,36 +1,14 @@
-# Diagnostics (job) 2026-12-08 12:29:29 UTC, diag.py v2026-12-08a
+# Diagnostics (job) 2026-12-08 12:30:15 UTC, diag.py v2026-12-08a
 
-job: share-google-redirect-1796732400
-title: Where does share.google short link go (YouTube?)
-
-## Redirect trace (hop by hop) (redirects)
-referer: - | page cookie: <hidden>
-== https://share.google/CEcIw2MvHsN8c1Rph
-  [short UA + Range + Referer (as _phone_final_url)]
-   hop 0 https://share.google/CEcIw2MvHsN8c1Rph -> HTTP 302 content-type=text/html; charset=UTF-8 content-length=252 server=sffe location=https://www.google.com/share.google?q=CEcIw2MvHsN8c1Rph
-   hop 1 https://www.google.com/share.google?q=CEcIw2MvHsN8c1Rph -> HTTP 301 content-type=text/html; charset=UTF-8 content-length=1793 server=gws location=https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898b9a8b4b36&q=%DB%8C%D
-   hop 2 https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898 -> HTTP 200 content-type=text/html; charset=UTF-8 server=gws first=b'<!docty'
-   requests+redirects -> HTTP 200 final=https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898b9a8b4b36&q=%DB%8C%D8%A7%D8%B3%DB%8C%D9%86+%D8%AA%D8%B1%DA%A9%DB%8C+%D via=[302, 301] content-type=text/html; charset=UTF-8 server=gws
-   yt-dlp urlopen -> status=200 final=https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898b9a8b4b36&q=%DB%8C%D8%A7%D8%B3%DB%8C%D9%86+%D8%AA%D8%B1%DA%A9%DB%8C+%D same_as_input=False content-type=text/html; charset=UTF-8 server=gws
-  [Chrome UA + Range + Referer]
-   hop 0 https://share.google/CEcIw2MvHsN8c1Rph -> HTTP 302 content-type=text/html; charset=UTF-8 content-length=252 server=sffe location=https://www.google.com/share.google?q=CEcIw2MvHsN8c1Rph
-   hop 1 https://www.google.com/share.google?q=CEcIw2MvHsN8c1Rph -> HTTP 301 content-type=text/html; charset=UTF-8 content-length=1793 server=gws location=https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898b9a8b4b36&q=%DB%8C%D
-   hop 2 https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898 -> HTTP 200 content-type=text/html; charset=UTF-8 server=gws first=b'<!'
-   requests+redirects -> HTTP 200 final=https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898b9a8b4b36&q=%DB%8C%D8%A7%D8%B3%DB%8C%D9%86+%D8%AA%D8%B1%DA%A9%DB%8C+%D via=[302, 301] content-type=text/html; charset=UTF-8 server=gws
-   yt-dlp urlopen -> status=200 final=https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898b9a8b4b36&q=%DB%8C%D8%A7%D8%B3%DB%8C%D9%86+%D8%AA%D8%B1%DA%A9%DB%8C+%D same_as_input=False content-type=text/html; charset=UTF-8 server=gws
-  [Chrome UA + Referer, no Range]
-   hop 0 https://share.google/CEcIw2MvHsN8c1Rph -> HTTP 302 content-type=text/html; charset=UTF-8 content-length=252 server=sffe location=https://www.google.com/share.google?q=CEcIw2MvHsN8c1Rph
-   hop 1 https://www.google.com/share.google?q=CEcIw2MvHsN8c1Rph -> HTTP 301 content-type=text/html; charset=UTF-8 content-length=1793 server=gws location=https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898b9a8b4b36&q=%DB%8C%D
-   hop 2 https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898 -> HTTP 200 content-type=text/html; charset=UTF-8 server=gws first=b'<!doctyp'
-   requests+redirects -> HTTP 200 final=https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898b9a8b4b36&q=%DB%8C%D8%A7%D8%B3%DB%8C%D9%86+%D8%AA%D8%B1%DA%A9%DB%8C+%D via=[302, 301] content-type=text/html; charset=UTF-8 server=gws
-   yt-dlp urlopen -> status=200 final=https://www.google.com/search?hl=fa-IR&client=ms-unknown&hs=uMoB&sca_esv=7e93898b9a8b4b36&q=%DB%8C%D8%A7%D8%B3%DB%8C%D9%86+%D8%AA%D8%B1%DA%A9%DB%8C+%D same_as_input=False content-type=text/html; charset=UTF-8 server=gws
+job: share-google-youtube-grep-1796733000
+title: Is a YouTube link inside the share.google page HTML?
 
 ## Page probe (probe)
 url: https://share.google/CEcIw2MvHsN8c1Rph
 HTTP 200, 76961 chars, content-type: text/html; charset=UTF-8
 title: ‪YASIN TORKI TELECABIN PIANO VERSION‬‏
-cookies from page: NID
-set-cookie names: NID
+cookies from page: none
+set-cookie names: none
 meta og:video / twitter:player (0):
 video/source src (0):
 iframe src (0):
@@ -40,3 +18,10 @@ external scripts (1):
   /xjs/_/js/k=xjs.qs.fa.zGiHU7gd9Qw.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgQCAAQAwAQAAgAAAAAAAAAAAAAA
 inline scripts: 8
 NOTE: no video clue in the static HTML; it is probably loaded by JavaScript (needs Page Sniffer / network log).
+
+## youtube clues (context)
+page (from probe), 76961 chars
+--- match at 39900 ---
+:contents}</style><div jscontroller="rTuANe" class="WVV5ke" data-ar="1.7778" data-cid="f8ff8121" data-curl="https://www.youtube.com/watch?v=NCnuwhafDoI" data-eidt="AR6je-nGIdwrB0eyZroYJu8FvTz60aVa_8L3VnOGDR8xCxRZQU9j7m_a75uk6c3DgyWWbjBAw0hZnqHk9nf2zdpxsZmMI
+--- match at 40381 ---
+N6Eatly6uRhQHo=" data-eiv="1" data-esrvl="1" data-preloadapi="1" data-pubr="YouTube" data-sa="1" data-surl="https://www.youtube.com/watch?v=NCnuwhafDoI" data-tpvid="" data-vid="NCnuwhafDoI" data-vpload="" data-vurl="" jsaction="JP8eqe:NT5WYc;rkrq7c:fh2wic;h
