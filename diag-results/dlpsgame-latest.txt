@@ -1,15 +1,15 @@
 DLPSGame links log
-2026-12-07 23:14:39 UTC
+2026-12-08 05:44:15 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
-app_version=2.88 id=dlpsgame_links
+app_version=2.90 id=dlpsgame_links
 page: https://dlpsgame.com/action-henk-ps4-pkg/
 
 --- steps ---
 GET https://dlpsgame.com/action-henk-ps4-pkg/ -> HTTP 200, 104555 bytes
 game page: Action Henk, 1 group(s)
   cookie from export 2026-12-01_09-12-00: found, user agent from export
-GET https://downloadgameps3.net/archives/55546 -> HTTP 403, 5550 bytes (cookie)
+GET https://downloadgameps3.net/archives/55546 -> HTTP 403, 5570 bytes (cookie)
 
 --- result ---
 OK: 0 link(s) for Action Henk
- CUSA02892 – USA Game (v1.02) (2.50+) | password: - | Cloudflare check on downloadgameps3.net again: open https://downloadgameps3.net/ in the Browser, pass the check, wait for the page, then Export cookies > Full page export, and run again (cookie is tied to this phone's IP and browser)
+ CUSA02892 – USA Game (v1.02) (2.50+) | password: - | Cloudflare check on downloadgameps3.net again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
