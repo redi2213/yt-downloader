@@ -920,6 +920,106 @@ def export_screen(host, res):
     host.after(0.4, lambda: start(0))
 
 
+LITE_JS = r"""JSON.stringify({hooked:window.__ytb||[],url:location.href,title:document.title})"""
+
+
+def _adapter(url):
+    try:
+        from labx import registry
+        return registry.find(url)
+    except Exception:
+        return None
+
+
+def direct_screen(host, hn, url):
+    """Opens the host page in the browser view and lets the host adapter (lab/hosts/<host>.py) read the direct link
+    from what the page itself asks for (hooked fetch/XHR answers)."""
+    ad = _adapter(url)
+    if PythonJavaClass is None or host.android() is None or ad is None:
+        host.title("Not available")
+        host.text("This needs the Android WebView and a host adapter for this site.")
+        host.back_button("Back")
+        return
+    st = {"t0": time.time(), "clicked": False, "stop": False, "last": 0.0}
+    limit = int(getattr(ad, "WAIT", 40))
+    W["probe"] = None
+    W["dump"] = None
+    host.title("%s: direct link" % hn)
+    host.status()
+    host.set_status("Opening the page in the browser view...")
+
+    def cancel():
+        st["stop"] = True
+        _close_web()
+        host.back()
+    host.button("Close window", cancel)
+    anchor = host.back_button("Back (cancel)", to=cancel)
+    _watch(host)
+
+    def finish(found, err):
+        st["stop"] = True
+        _close_web()
+        host.replace(direct_result, hn, found, err)
+
+    def tick():
+        if st["stop"]:
+            return
+        if W["err"]:
+            host.set_status("Browser error: " + W["err"].strip().splitlines()[-1][:110])
+            W["err"] = None
+        now = time.time()
+        el = now - st["t0"]
+        if W["web"] is None:
+            if el > 8:
+                finish(None, "the browser view was not created")
+            return
+        pr = W["probe"] or {}
+        rs = pr.get("rs")
+        if rs in ("interactive", "complete") and not pr.get("h"):
+            _eval_js(HOOK_JS, None)
+        js = str(getattr(ad, "CLICK_JS", "") or "")
+        if rs == "complete" and js and not st["clicked"]:
+            st["clicked"] = True
+            _eval_js(js, None)
+        d, W["dump"] = W["dump"], None
+        if d is not None:
+            try:
+                found = ad.extract(d)
+            except Exception as e:
+                found = None
+                host.set_status("Adapter error: %s" % str(e)[:100])
+            if found:
+                finish(found, "")
+                return
+        _eval_js(PROBE_JS, "probe")
+        if rs in ("interactive", "complete") and now - st["last"] >= 2.0:
+            st["last"] = now
+            _eval_js(LITE_JS, "dump")
+        if el > limit:
+            finish(None, "no direct link seen in %d s (the page may need a tap on a check box, or it changed)" % limit)
+        else:
+            host.set_status("%s: waiting for the link... %d s. Tap the check box if one shows." % (hn, el))
+    host.every(1.0, tick)
+    host.after(0.4, lambda: _open_web(host, anchor, url, _host(url), False))
+
+
+def direct_result(host, hn, found, err):
+    _close_web()
+    host.title("%s: direct link" % hn)
+    if not found:
+        host.text("No direct link: %s" % err)
+        host.back_button("Back")
+        return
+    direct = found["direct"]
+    host.text("%s\n%s\n%s" % (found.get("name") or "file", direct[:90] + ("..." if len(direct) > 90 else ""),
+                              found.get("note") or ""))
+    host.status()
+    host.button("Copy direct link", lambda: (host.copy(direct), host.set_status("Copied")))
+    host.button("Share direct link", lambda: host.share_text(direct))
+    host.button("Open", lambda: host.open_url(direct))
+    host.back_button("Back")
+
+
 def export_done(host, log):
     _close_web()
     bad = [x for x in log if "->" not in x]
@@ -967,6 +1067,9 @@ def show_results(host, res, report, saved):
             if shown >= MAX_BUTTONS:
                 break
             shown += 1
-            host.row([("Copy %s (%s)" % (hn, label), lambda u=u: (host.copy(u), host.set_status("Copied"))),
-                      ("Open", lambda u=u: host.open_url(u))])
+            btns = [("Copy %s (%s)" % (hn, label), lambda u=u: (host.copy(u), host.set_status("Copied"))),
+                    ("Open", lambda u=u: host.open_url(u))]
+            if _adapter(u) is not None:
+                btns.append(("Direct link", lambda u=u, hn=hn: host.show(direct_screen, hn, u)))
+            host.row(btns)
     host.back_button("Back")
