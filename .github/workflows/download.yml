@@ -1,5 +1,5 @@
 name: Download Video
-run-name: ${{ inputs.run_title || inputs.video_url }} [${{ inputs.job_id }}]${{ inputs.rerun && format(' ~{0}', inputs.rerun) || '' }}
+run-name: ${{ inputs.run_title || inputs.video_url }} [${{ inputs.job_id }}]
 
 on:
   workflow_dispatch:
