@@ -1,0 +1,27 @@
+# Diagnostics (job) 2026-12-08 12:32:59 UTC, diag.py v2026-12-08a
+
+job: share-google-youtube-grep-1796733000
+title: Is a YouTube link inside the share.google page HTML?
+
+## Page probe (probe)
+url: https://share.google/CEcIw2MvHsN8c1Rph
+HTTP 200, 76969 chars, content-type: text/html; charset=UTF-8
+title: ‪YASIN TORKI TELECABIN PIANO VERSION‬‏
+cookies from page: none
+set-cookie names: none
+meta og:video / twitter:player (0):
+video/source src (0):
+iframe src (0):
+media urls in page (0):
+JSON/JS video keys (0):
+external scripts (1):
+  /xjs/_/js/k=xjs.qs.fa.zGiHU7gd9Qw.2023.O/am=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgQCAAQAwAQAAgAAAAAAAAAAAAAA
+inline scripts: 8
+NOTE: no video clue in the static HTML; it is probably loaded by JavaScript (needs Page Sniffer / network log).
+
+## youtube clues (context)
+page (from probe), 76969 chars
+--- match at 39908 ---
+:contents}</style><div jscontroller="rTuANe" class="WVV5ke" data-ar="1.7778" data-cid="f8ff8121" data-curl="https://www.youtube.com/watch?v=NCnuwhafDoI" data-eidt="AR6je-nxkWZtJDJ_JOE1Judnod90sV7gWjs81mtEZrajqmXXZglYGp-GKtfqg1BCL7qgqEMAXq7ttb5wJsgwOztfH5WZi
+--- match at 40389 ---
+2QFGo7cZ0hBRCY=" data-eiv="1" data-esrvl="1" data-preloadapi="1" data-pubr="YouTube" data-sa="1" data-surl="https://www.youtube.com/watch?v=NCnuwhafDoI" data-tpvid="" data-vid="NCnuwhafDoI" data-vpload="" data-vurl="" jsaction="JP8eqe:NT5WYc;rkrq7c:fh2wic;h
