@@ -1,11 +1,11 @@
 DLPSGame links log
-2026-12-08 06:25:33 UTC
+2026-12-08 06:26:28 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.90 id=dlpsgame_links
 page: https://dlpsgame.com/action-henk-ps4-pkg/
 
 --- steps ---
-GET https://dlpsgame.com/action-henk-ps4-pkg/ -> HTTP 200, 104554 bytes
+GET https://dlpsgame.com/action-henk-ps4-pkg/ -> HTTP 200, 104555 bytes
 game page: Action Henk, 1 group(s)
   middle page read from the phone's browser view (13251 bytes)
   middle page downloadgameps3.net: 0 link(s)
