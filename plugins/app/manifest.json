@@ -1,8 +1,8 @@
 {
  "api": 1,
  "app_version": "2.92",
- "built": "2026-12-08T13:06:48Z",
- "commit": "d7fbe78ea7a90260b9dd76302e5b6a5daefdbfc1",
+ "built": "2026-12-08T13:08:15Z",
+ "commit": "43761eeee1333139c04dff1457507e21eee02709",
  "files": {
   "api/appearance_prefs.py": {
    "sha256": "5a1ca22f309d592632557729e9eea4b7ffcfe5bd88b917ce7e1d8e461591dfa5",
@@ -477,8 +477,8 @@
    "size": 8614
   },
   "screens/tabs.py": {
-   "sha256": "0d4ad9f790e45b0fd7ad6f22b72faed0f24000259748ce8d83159f9199ba8341",
-   "size": 20911
+   "sha256": "f9d01d7ebdf7941d58d6c27ca8386c0cd71aa36b05a4b3e6d91ffa9878cf9611",
+   "size": 22313
   },
   "screens/upload.py": {
    "sha256": "80865b8112bbbb2eb9474d6205edb8f4791d08a078761fe15f498d6646888f1f",
@@ -628,5 +628,5 @@
  "kind": "app",
  "native_api": 1,
  "schema": 1,
- "version": "20261208.130648-d7fbe78"
+ "version": "20261208.130815-43761ee"
 }
