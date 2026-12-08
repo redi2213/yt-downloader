@@ -768,7 +768,7 @@ EXPORT_GROUP = "dlpsgame"
 EXPORT_WAIT = 7        # seconds the page may run after it is loaded (its scripts call their APIs)
 EXPORT_MAX = 90        # seconds for one host (a Cloudflare check included)
 
-HOOK_JS = r"""(function(){if(window.__ytb){return "have";}var L=window.__ytb=[];function add(o){if(L.length<200){L.push(o);}}
+HOOK_JS = r"""(function(){if(window.__ytb){return "have";}var L=window.__ytb=[];function add(o){if(/255md\.com|plausible\.io|getclicky|doubleclick/i.test(String(o.url||""))){return;}if(L.length<200){L.push(o);}}
 var of=window.fetch;
 if(of){window.fetch=function(a,b){var u=(a&&a.url)?a.url:String(a);var m=(b&&b.method)?b.method:((a&&a.method)?a.method:"GET");var bd=(b&&b.body)?String(b.body).slice(0,5000):"";var p=of.apply(this,arguments);
 p.then(function(r){var c=r.clone();c.text().then(function(t){add({type:"fetch",method:m,url:u,status:r.status,body:bd,resp:t.slice(0,20000)});}).catch(function(){add({type:"fetch",method:m,url:u,status:r.status,body:bd});});}).catch(function(){});return p;};}
@@ -983,8 +983,8 @@ def export_screen(host, res):
     host.after(0.4, lambda: start(0))
 
 
-LITE_JS = r"""JSON.stringify({hooked:window.__ytb||[],url:location.href,title:document.title})"""
-HTML_JS = r"""JSON.stringify({hooked:window.__ytb||[],url:location.href,title:document.title,html:(document.documentElement.outerHTML||"").slice(0,300000)})"""
+LITE_JS = r"""JSON.stringify({hooked:(window.__ytb||[]).slice(-40),url:location.href,title:document.title})"""
+HTML_JS = r"""JSON.stringify({hooked:(window.__ytb||[]).slice(-40),url:location.href,title:document.title,html:(document.documentElement.outerHTML||"").slice(0,300000)})"""
 
 
 def _adapter(url):
