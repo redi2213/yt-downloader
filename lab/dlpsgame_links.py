@@ -48,6 +48,8 @@ TAG_RE = re.compile(r"<[^>]+>")
 W = {"web": None, "keep": [], "watch": None, "err": None, "title": "", "ua": "", "gen": 0}
 WV = {}               # host -> {"cookie", "ua"}: Cloudflare cookie made by this phone's WebView
 CF = {"need": None}   # (host, url) when a middle page was blocked by Cloudflare
+WH = {}               # middle page url -> its HTML, read from the phone's browser view (a plain GET gets HTTP 403)
+PAGE_JS = r"""JSON.stringify({html:document.documentElement.outerHTML,url:location.href,title:document.title})"""
 
 if PythonJavaClass is not None:
     class _Run(PythonJavaClass):
@@ -348,6 +350,9 @@ def _export_cookie(domain, log):
 def _fetch(url, log, cache):
     """GET a page. A Cloudflare challenge is retried once with the cookie from your newest export."""
     host = _host(url)
+    if _is_intermediate(url) and WH.get(url):
+        log.append("  middle page read from the phone's browser view (%d bytes)" % len(WH[url]))
+        return WH[url]
     hdr = {"User-Agent": UA, "Accept": "text/html,application/xhtml+xml,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9"}
     use_cookie = _is_intermediate(url)
     for attempt in (1, 2):
@@ -476,13 +481,15 @@ def build(host):
         pass
     host.button("Get links (this phone)", lambda: host.show(run, url.text.strip()))
     host.button("Refresh Cloudflare cookie + get links",
-                lambda: host.show(cf_screen, url.text.strip(), "downloadgameps3.net", "https://downloadgameps3.net/"))
+                lambda: (CF.update(tries=0), host.show(cf_screen, url.text.strip(), "downloadgameps3.net", "https://downloadgameps3.net/")))
     host.status()
     host.back_button("Back")
 
 
 def run(host, page, retried=False):
     _close_web()
+    if not retried:
+        CF["tries"] = 0
     host.title("Getting the links")
     host.status()
     host.set_status("Reading the game page and the middle pages... (about 10-30 seconds)")
@@ -504,7 +511,7 @@ def run(host, page, retried=False):
     def done(data, err):
         if err or not data:
             host.replace(show_error, "Plugin crashed: %s" % err, "\n".join(log), "not saved")
-        elif data.get("cf") and not retried and PythonJavaClass is not None:
+        elif data.get("cf") and PythonJavaClass is not None and CF.get("tries", 0) < 2:
             host.replace(cf_screen, page, data["cf"][0], data["cf"][1])
         elif data["error"]:
             host.replace(show_error, data["error"], data["report"], data["saved"])
@@ -647,7 +654,8 @@ def cf_screen(host, page, cf_host, cf_url):
         host.back_button("Back")
         return
     W["title"] = ""
-    st = {"t0": time.time(), "done": False}
+    st = {"t0": time.time(), "done": False, "grab": 0.0}
+    CF["tries"] = CF.get("tries", 0) + 1
     host.title("Cloudflare check")
     host.status()
     host.set_status("Passing the check in a browser view... (up to 90 s). If a checkbox shows, tap it.")
@@ -675,12 +683,22 @@ def cf_screen(host, page, cf_host, cf_url):
             ck = ""
         _eval_title()
         title = W["title"]
-        if el > 3 and "cf_clearance=" in ck and title and "just a moment" not in title:
+        if st["grab"]:
+            pg = W.get("page")
+            if pg is None and time.time() - st["grab"] < 12:
+                return
             st["done"] = True
+            if pg and len(str(pg.get("html") or "")) > 500 and "just a moment" not in str(pg.get("title") or "").lower():
+                WH[cf_url] = str(pg["html"])
             WV[cf_host] = {"cookie": ck, "ua": W["ua"]}
             _close_web()
-            host.set_status("Check passed. Trying the links again...")
+            host.set_status("Page read. Getting the links...")
             host.after(0.3, lambda: host.replace(run, page, True))
+        elif el > 3 and "cf_clearance=" in ck and title and "just a moment" not in title:
+            st["grab"] = time.time()
+            W["page"] = None
+            _eval_js(PAGE_JS, "page")
+            host.set_status("Check passed. Reading the page...")
         elif el > 90:
             st["done"] = True
             _close_web()
