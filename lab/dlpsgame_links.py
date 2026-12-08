@@ -465,6 +465,25 @@ def _save(host, text):
         return "Log NOT saved to the repo: %s" % str(e)[:120]
 
 
+def _save_path(host, path, text):
+    import base64 as b
+    try:
+        url = GH_API + "/contents/" + path
+        sha = None
+        try:
+            sha = host.gh.request("GET", url + "?ref=" + LOG_BRANCH).json().get("sha")
+        except Exception:
+            sha = None
+        body = {"message": "dlpsgame debug page", "branch": LOG_BRANCH,
+                "content": b.b64encode(text.encode("utf-8")).decode("ascii")}
+        if sha:
+            body["sha"] = sha
+        host.gh.request("PUT", url, json=body)
+        return "Page HTML saved (config branch, %s)" % path
+    except Exception as e:
+        return "Page HTML NOT saved: %s" % str(e)[:100]
+
+
 # ---- screens ----
 
 def build(host):
@@ -505,7 +524,10 @@ def run(host, page, retried=False):
             if not isinstance(e, Fail):
                 log.append(traceback.format_exc())
         report = _report(host, page, log, result, error)
-        return {"result": result, "error": error, "report": report, "saved": _save(host, report),
+        saved = _save(host, report)
+        if result is not None and not result["count"] and WH:      # no host link found: keep the page for debugging
+            saved += " | " + _save_path(host, "diag-results/dlpsgame-middle.html", list(WH.values())[-1])
+        return {"result": result, "error": error, "report": report, "saved": saved,
                 "cf": CF["need"]}
 
     def done(data, err):
@@ -654,7 +676,7 @@ def cf_screen(host, page, cf_host, cf_url):
         host.back_button("Back")
         return
     W["title"] = ""
-    st = {"t0": time.time(), "done": False, "grab": 0.0}
+    st = {"t0": time.time(), "done": False, "grab": 0.0, "poll": 0.0}
     CF["tries"] = CF.get("tries", 0) + 1
     host.title("Cloudflare check")
     host.status()
@@ -685,17 +707,26 @@ def cf_screen(host, page, cf_host, cf_url):
         title = W["title"]
         if st["grab"]:
             pg = W.get("page")
-            if pg is None and time.time() - st["grab"] < 12:
+            waited = time.time() - st["grab"]
+            html = str(pg.get("html") or "") if pg else ""
+            ok = len(html) > 500 and "just a moment" not in str(pg.get("title") or "").lower()
+            rows = parse_middle(expand(html))[0] if ok else []
+            if not rows and waited < 25:      # the page builds its link block with JS: wait for the host links
+                if time.time() - st["poll"] >= 2.0:
+                    st["poll"] = time.time()
+                    W["page"] = None
+                    _eval_js(PAGE_JS, "page")
+                host.set_status("Check passed. Waiting for the host links on the page... %d s" % waited)
                 return
             st["done"] = True
-            if pg and len(str(pg.get("html") or "")) > 500 and "just a moment" not in str(pg.get("title") or "").lower():
-                WH[cf_url] = str(pg["html"])
+            if ok:
+                WH[cf_url] = html
             WV[cf_host] = {"cookie": ck, "ua": W["ua"]}
             _close_web()
             host.set_status("Page read. Getting the links...")
             host.after(0.3, lambda: host.replace(run, page, True))
         elif el > 3 and "cf_clearance=" in ck and title and "just a moment" not in title:
-            st["grab"] = time.time()
+            st["grab"] = st["poll"] = time.time()
             W["page"] = None
             _eval_js(PAGE_JS, "page")
             host.set_status("Check passed. Reading the page...")
