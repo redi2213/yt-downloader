@@ -1,0 +1,11 @@
+# Diagnostics (adapter_datanodes) 2026-12-08 06:49:44 UTC, diag.py v2026-12-08a
+
+## Adapter test: DataNodes (from export) (adapter_datanodes)
+adapter: datanodes (DataNodes) WAIT=90 CLICK_EACH=True NEEDS_HTML=True
+CLICK_JS: (function(){var q=document.querySelectorAll('#method_free,button[type=submit],input[type=submit],#do
+export: datanodes.to/2026-12-08_09-40-27
+page url: datanodes.to | hooked: 2 | html: 145937 chars | state: ok
+matches(meta url): True
+extract: None (nothing found in this export)
+  GET 200 dvwztnx4ab3fl.cloudfront.net/
+  POST 0 region1.analytics.google.com/g/collect
