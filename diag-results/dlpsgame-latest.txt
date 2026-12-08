@@ -1,15 +1,16 @@
 DLPSGame links log
-2026-12-08 13:56:44 UTC
+2026-12-08 13:57:51 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.93 id=dlpsgame_links
 page: https://dlpsgame.com/roboquest-ps4-pkg/
 
 --- steps ---
-GET https://dlpsgame.com/roboquest-ps4-pkg/ -> HTTP 200, 106436 bytes
+GET https://dlpsgame.com/roboquest-ps4-pkg/ -> HTTP 200, 106437 bytes
 game page: Roboquest, 1 group(s)
-  cookie from export 2026-12-01_09-12-00: found, user agent from export
-GET https://downloadgameps3.net/archives/55440 -> HTTP 403, 5565 bytes (cookie)
+  using the cookie made by the phone's browser view
+GET https://downloadgameps3.net/archives/55440 -> HTTP 200, 13684 bytes (cookie)
+  middle page downloadgameps3.net: 0 link(s), password found
 
 --- result ---
 OK: 0 link(s) for Roboquest
- CUSA48884 – EUR Game (v1.04) (12.50+) | password: - | Cloudflare check on downloadgameps3.net again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
+ CUSA48884 – EUR Game (v1.04) (12.50+) | password: (DLPSGAME.COM) | no links found on the middle page
