@@ -29,7 +29,7 @@ MAX_TOTAL = 24000
 _LAST = {"report": "", "saved": ""}
 _PROBE = {"page": "", "media": [], "cookies": ""}
 JOB_PATH = "diag-jobs/next.json"
-VERSION = "2026-11-27e"
+VERSION = "2026-12-08a"
 AUTO_ENV = "YTB_DIAG_AUTO"   # process-wide token of the running auto loop (survives plugin reload)
 POLL_S = 15                  # seconds between checks of diag-jobs/next.json
 
@@ -819,6 +819,97 @@ def step_rubika_media_info(host, url="", auth=""):
 
 
 # Steps that need arguments: used only by Claude's job (diag-jobs/next.json).
+# ---------------------------------------------------------------- host adapters (offline test)
+def _exp_get(path, listing=False):
+    """(status, text) of one path in the private exports repo (token from Settings > Account and sign-in)."""
+    import requests
+    from api import export_prefs
+    tok = export_prefs.get_token()
+    if not tok:
+        raise RuntimeError("No exports token (Settings > Account and sign-in)")
+    accept = "application/vnd.github+json" if listing else "application/vnd.github.raw+json"
+    r = requests.get("https://api.github.com/repos/%s/contents/%s?ref=%s" % (export_prefs.REPO, path, export_prefs.BRANCH),
+                     headers={"Authorization": "token " + tok, "Accept": accept, "User-Agent": "ytbridge"}, timeout=30)
+    return r.status_code, r.text
+
+
+def _load_adapter(host, name):
+    """The committed lab/hosts/<name>.py from the lab branch, loaded as a throw-away module."""
+    import types
+    r = host.gh.request("GET", API + "/contents/lab/hosts/%s.py?ref=lab" % name).json()
+    mod = types.ModuleType("hostadapter_" + name)
+    exec(compile(base64.b64decode(r["content"]).decode("utf-8"), name + ".py", "exec"), mod.__dict__)
+    return mod
+
+
+def step_host_adapter(host, adapter="datanodes", folder=""):
+    """Runs lab/hosts/<adapter>.py extract() on the newest yt-exports folder of its domains (no WebView, no game link)."""
+    mod = _load_adapter(host, adapter)
+    out = ["adapter: %s (%s) WAIT=%s CLICK_EACH=%s NEEDS_HTML=%s" % (
+        adapter, getattr(mod, "NAME", "?"), getattr(mod, "WAIT", "?"),
+        getattr(mod, "CLICK_EACH", False), getattr(mod, "NEEDS_HTML", False))]
+    js = str(getattr(mod, "CLICK_JS", "") or "")
+    out.append("CLICK_JS: " + (re.sub(r"\s+", " ", js)[:100] if js else "(none)"))
+    path = ""
+    if folder:
+        path = folder.strip("/")
+    else:
+        best = ""
+        for dom in getattr(mod, "DOMAINS", ()):
+            for d in (dom, "www." + dom):
+                code, text = _exp_get(d, True)
+                if code != 200:
+                    continue
+                names = sorted(i["name"] for i in json.loads(text) if i.get("type") == "dir")
+                if names and (not best or names[-1] > best.split("/")[1]):
+                    best = d + "/" + names[-1]
+        path = best
+    if not path:
+        return "\n".join(out + ["no export folder found for domains %s: make a Full page export first" % (getattr(mod, "DOMAINS", ()),)])
+    out.append("export: " + path)
+    code, mt = _exp_get(path + "/meta.json")
+    meta = json.loads(mt) if code == 200 else {}
+    code, rq = _exp_get(path + "/requests.json")
+    reqs = (json.loads(rq).get("requests") or []) if code == 200 else []
+    code, html = _exp_get(path + "/page.html")
+    hooked = [i for i in reqs if i.get("type") in ("fetch", "xhr")]
+    dump = {"hooked": hooked, "url": meta.get("final_url") or meta.get("url"), "title": meta.get("page_title"),
+            "html": html if code == 200 else ""}
+    out.append("page url: %s | hooked: %d | html: %d chars | state: %s" % (
+        _up.urlparse(str(meta.get("url") or "")).netloc, len(hooked), len(dump["html"]), meta.get("state")))
+    out.append("matches(meta url): %s" % bool(mod.matches(str(meta.get("url") or ""))))
+    found = mod.extract(dump)
+    if found:
+        d = str(found.get("direct") or "")
+        u = _up.urlparse(d)
+        out.append("EXTRACT OK: name=%s | host=%s | link length=%d | note=%s" % (found.get("name"), u.netloc, len(d), found.get("note")))
+    else:
+        out.append("extract: None (nothing found in this export)")
+        for i in hooked[:12]:
+            u = _up.urlparse(str(i.get("url") or ""))
+            keys = ""
+            try:
+                j = json.loads(i.get("resp") or "")
+                keys = " keys=" + ",".join(list(j.keys())[:8]) if isinstance(j, dict) else ""
+            except ValueError:
+                pass
+            out.append("  %s %s %s%s%s" % (i.get("method"), i.get("status"), u.netloc, u.path[:60], keys))
+    return "\n".join(out)
+
+
+def _adapter_step(name):
+    return lambda host: step_host_adapter(host, name)
+
+
+# one button per adapter (no arguments); jobs can use "host_adapter" with adapter and folder
+ADAPTER_BUTTONS = [
+    ("adapter_datanodes", "Adapter test: DataNodes (from export)", _adapter_step("datanodes")),
+    ("adapter_akirabox", "Adapter test: AkiraBox (from export)", _adapter_step("akirabox")),
+    ("adapter_rootz", "Adapter test: Rootz (from export)", _adapter_step("rootz")),
+    ("adapter_vikingfile", "Adapter test: VikingFile (from export)", _adapter_step("vikingfile")),
+]
+
+
 ARG_STEPS = [
     ("probe", "Page probe", step_probe),
     ("media_test", "Media link test", step_media_test),
@@ -832,7 +923,8 @@ ARG_STEPS = [
     ("rubika_media_info", "Rubika getMedia shape for any media id", step_rubika_media_info),
     ("js_scan", "Scan a page's JS chunks for a pattern", step_js_scan),
     ("js_save", "Save a slice of a page JS chunk to the repo", step_js_save),
-]
+    ("host_adapter", "Host adapter test on a yt-exports folder", step_host_adapter),
+] + ADAPTER_BUTTONS
 
 
 # (id, button title, function). Add new checks here.
@@ -899,6 +991,8 @@ def build(host):
     host.button("Run Claude's job (ready-made task)", lambda: _run_job(host))
     host.button("Run all", lambda: _run(host, STEPS, "all"))
     for s in STEPS:
+        host.button(s[1], lambda s=s: _run(host, [s], s[0]))
+    for s in ADAPTER_BUTTONS:
         host.button(s[1], lambda s=s: _run(host, [s], s[0]))
     host.button("Page probe (enter a URL)", lambda: host.show(probe_screen))
     host.button("Show last result", lambda: host.show(result_screen))
