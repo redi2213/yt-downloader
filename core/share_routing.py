@@ -148,12 +148,14 @@ def classify(text, actions):
 GOOGLE_SHARE_DOMAINS = ("share.google",)
 
 _YT_WATCH_RE = re.compile(
-    r"youtube\.com\\?/watch\?v(?:=|\\u003d|\\x3d)([A-Za-z0-9_-]{11})"
+    r"youtube\.com\\?/watch(?:\?|%3F)v(?:=|%3D|\\u003d|\\x3d)([A-Za-z0-9_-]{11})",
+    re.IGNORECASE,
 )
 _YT_VID_RE = re.compile(r'data-vid="([A-Za-z0-9_-]{11})"')
+# Same user agent as Lab > Diagnostics > Page probe, which read these pages fine.
 _BROWSER_UA = (
-    "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+    "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36"
 )
 
 
@@ -183,7 +185,7 @@ def _default_fetch(url):
     r = requests.get(
         url,
         headers={"User-Agent": _BROWSER_UA, "Accept-Language": "en-US,en;q=0.8"},
-        timeout=8,
+        timeout=20,
         allow_redirects=True,
     )
     r.raise_for_status()
