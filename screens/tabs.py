@@ -269,7 +269,22 @@ class TabManager:
 
     def _restore_browser(self, shell):
         if self.active is shell:
-            shell.nav.show_browser()        # rebuilds the browser page and puts the native view back
+            browser = getattr(shell.nav, "browser", None)
+            thumb = getattr(shell, "thumb", "") or ""
+            try:
+                if browser is not None:
+                    # the tab's last picture covers the native view until the page is painted (android_browser.switch_tab)
+                    browser.tab_thumb = thumb if thumb.endswith(".jpg") and os.path.isfile(thumb) else ""
+            except Exception:
+                pass
+            try:
+                shell.nav.show_browser()    # rebuilds the browser page and puts the native view back
+            finally:
+                try:
+                    if browser is not None:
+                        browser.tab_thumb = ""
+                except Exception:
+                    pass
 
     @staticmethod
     def _ack(shell):
