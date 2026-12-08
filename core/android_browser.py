@@ -346,6 +346,11 @@ class Browser:
         except Exception:
             return None
 
+    def thumb(self, path, max_w=360):
+        """Writes a small JPEG of the page on screen to ``path`` (app-tab cards; screens/tabs.py). Nothing is written when
+        the view is hidden; an older APK answers False."""
+        return self._call("thumbShot", str(path), int(max_w))
+
     def can_back(self):
         try:
             return bool(self._created and self._helper().canBack())

@@ -663,6 +663,37 @@ public class BrowserHelper {
 
     public static String exportResult() { return exportOut; }
 
+    /** A small JPEG of the page on screen, for the app-tab cards. Runs on the UI thread in the order it was asked, so a
+     *  hide() right after it still finds the page drawn. Does nothing when the view is not shown (never a blank picture). */
+    public static void thumbShot(final String path, final int maxW) {
+        ui(new Runnable() {
+            public void run() {
+                try {
+                    if (web == null || !web.isShown()) return;
+                    int w = web.getWidth(), h = web.getHeight();
+                    if (w <= 0 || h <= 0) return;
+                    float s = Math.min(1f, (float) Math.max(80, maxW) / w);
+                    int tw = Math.max(1, (int) (w * s)), th = Math.max(1, (int) (h * s));
+                    Bitmap bm = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888);
+                    android.graphics.Canvas c = new android.graphics.Canvas(bm);
+                    c.scale(s, s);
+                    web.draw(c);
+                    java.io.File out = new java.io.File(path);
+                    java.io.File dir = out.getParentFile();
+                    if (dir != null) dir.mkdirs();
+                    java.io.File tmp = new java.io.File(path + ".tmp");
+                    java.io.FileOutputStream fo = new java.io.FileOutputStream(tmp);
+                    bm.compress(Bitmap.CompressFormat.JPEG, 70, fo);
+                    fo.close();
+                    bm.recycle();
+                    if (!tmp.renameTo(out)) tmp.delete();
+                } catch (Throwable t) {
+                    // a missing picture is only a blank card
+                }
+            }
+        });
+    }
+
     /** kind: "pdf" (the whole page, paged), "html" (the page as it is now, with a base address) or "shot" (what is on
      *  screen). The page may be hidden (a menu is shown): a screenshot shows the view for a moment. */
     public static void exportPage(final String kind, final String fileName) {

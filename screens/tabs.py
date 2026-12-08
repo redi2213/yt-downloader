@@ -7,10 +7,15 @@ browser page gets it back when it is opened), the Downloads manager and the sett
 
 Rules without Kivy (tab state, percent, which tab to close): core/tab_state.py.
 Top bar: main.py (Home button + Tabs button); the Tabs button opens the card list built here."""
+import os
+
 from kivy.clock import Clock
 from kivy.metrics import dp
 from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.behaviors import ButtonBehavior
 from kivy.uix.button import Button
+from kivy.uix.gridlayout import GridLayout
+from kivy.uix.image import Image
 from kivy.uix.label import Label
 from kivy.uix.modalview import ModalView
 from kivy.uix.scrollview import ScrollView
@@ -54,6 +59,13 @@ def shown_title(shell):
     return text if name == "Home" else (ts.tool_label(text) or text)
 
 
+_UID = [0]
+
+
+class _Thumb(ButtonBehavior, Image):
+    """The little picture of a tab on its card; pressing it opens the tab."""
+
+
 def _tr(text):
     try:
         from core.i18n import tr
@@ -73,6 +85,9 @@ class TabShell:
         self.percent = None
         self.ack_job = None             # the finished job the user already saw
         self.browser_was_visible = False
+        _UID[0] += 1
+        self.uid = _UID[0]
+        self.thumb = ""                 # the picture of this tab (TabManager.capture)
         self.last_tool = ""            # the last tool opened in this tab: the card keeps its name
         self.scroll = ScrollView()
         self.content = BoxLayout(orientation="vertical", padding=PAD, spacing=GAP, size_hint_y=None)
@@ -225,7 +240,27 @@ class TabManager:
             Clock.schedule_once(lambda dt: self._restore_browser(shell), 0.05)
         self.refresh_button()
 
+    # -- pictures of the tabs (the cards) ------------------------------------------------
+    def capture(self, shell):
+        """A small picture of what the tab shows now. A tab on the browser page: the native view (BrowserHelper.thumbShot,
+        skipped when the view is hidden); any other tab: its widgets (only while it is the one on screen)."""
+        try:
+            folder = os.path.join(self.app.user_data_dir, "tabthumbs")
+            os.makedirs(folder, exist_ok=True)
+            base = os.path.join(folder, f"tab{shell.uid}")
+            browser = getattr(shell.nav, "browser", None)
+            if browser is not None and getattr(browser, "visible", False):
+                if hasattr(browser, "thumb") and browser.thumb(base + ".jpg", 360):
+                    shell.thumb = base + ".jpg"
+                return
+            if shell is self.active and self.body.width > 0 and self.body.height > 0:
+                self.body.export_as_image(scale=0.4).save(base + ".png", flipped=False)
+                shell.thumb = base + ".png"
+        except Exception:
+            pass
+
     def _leave(self, shell):
+        self.capture(shell)
         browser = getattr(shell.nav, "browser", None)
         shell.browser_was_visible = bool(browser is not None and getattr(browser, "visible", False))
         if browser is not None:
@@ -271,6 +306,11 @@ class TabManager:
         except Exception:
             pass
         shell.nav.tab_visible = False
+        for ext in (".jpg", ".png"):
+            try:
+                os.remove(os.path.join(self.app.user_data_dir, "tabthumbs", f"tab{shell.uid}{ext}"))
+            except Exception:
+                pass
         shell.content.clear_widgets()
         shell.footer.clear_widgets()
         self.refresh_button()
@@ -339,11 +379,13 @@ class TabManager:
     def open_overlay(self):
         if self._overlay is not None:
             return
+        if self.active is not None:
+            self.capture(self.active)
         dlg = ModalView(size_hint=(0.94, 0.86), background="", background_color=(0.13, 0.10, 0.09, 1))
         box = BoxLayout(orientation="vertical", padding=dp(12), spacing=GAP)
         box.add_widget(Label(text="Tabs", size_hint_y=None, height=dp(40)))
         scroll = ScrollView()
-        lst = BoxLayout(orientation="vertical", spacing=GAP, size_hint_y=None)
+        lst = GridLayout(cols=2, spacing=GAP, size_hint_y=None, row_default_height=dp(300), row_force_default=True)
         lst.bind(minimum_height=lst.setter("height"))
         scroll.add_widget(lst)
         box.add_widget(scroll)
@@ -384,20 +426,21 @@ class TabManager:
         overlay["lst"].clear_widgets()
         overlay["rows"] = []
         for shell in self.tabs:
-            row = BoxLayout(orientation="horizontal", size_hint_y=None, height=dp(80), spacing=GAP)
-            info = BoxLayout(orientation="vertical", spacing=dp(4))
+            card = BoxLayout(orientation="vertical", spacing=dp(4))
             title_btn = Button(text="", size_hint_y=None, height=BTN_H)
-            status = Label(text="", size_hint_y=None, height=dp(26))
+            thumb = _Thumb(allow_stretch=True, keep_ratio=True, nocache=True)
+            status = Label(text="", size_hint_y=None, height=dp(24))
             title_btn.bind(on_press=lambda b, s=shell: self._open_tab(s))
-            info.add_widget(title_btn)
-            info.add_widget(status)
-            row.add_widget(info)
+            thumb.bind(on_release=lambda b, s=shell: self._open_tab(s))
+            card.add_widget(title_btn)
+            card.add_widget(thumb)
+            card.add_widget(status)
             if len(self.tabs) > 1:
-                close = Button(text="Close tab", size_hint_x=0.3)
+                close = Button(text="Close tab", size_hint_y=None, height=dp(40))
                 close.bind(on_press=lambda b, s=shell: self.close_tab(s))
-                row.add_widget(close)
-            overlay["lst"].add_widget(row)
-            overlay["rows"].append({"shell": shell, "btn": title_btn, "status": status, "bg": None})
+                card.add_widget(close)
+            overlay["lst"].add_widget(card)
+            overlay["rows"].append({"shell": shell, "btn": title_btn, "status": status, "bg": None, "img": thumb, "mt": None})
         full = len(self.tabs) >= MAX_TABS
         overlay["new"].disabled = full
         overlay["note"].text = f"Up to {MAX_TABS} tabs are open" if full else ""
@@ -419,6 +462,16 @@ class TabManager:
             color = _COLORS.get(state, row["bg"])
             if tuple(btn.background_color) != tuple(color):
                 btn.background_color = color
+            path = getattr(shell, "thumb", "")
+            if path:
+                try:
+                    mtime = os.path.getmtime(path)
+                except OSError:
+                    mtime = None
+                if mtime is not None and row.get("mt") != mtime:
+                    row["mt"] = mtime
+                    row["img"].source = path
+                    row["img"].reload()
             label = ts.status_text(state, shell.percent if state == ts.RUNNING else None)
             if row["status"].text != label:
                 row["status"].text = label
