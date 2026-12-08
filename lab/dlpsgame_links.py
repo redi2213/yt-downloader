@@ -581,7 +581,7 @@ def _watch(host):
     W["watch"] = Clock.schedule_interval(check, 0.4)
 
 
-def _open_web(host, anchor, url, cf_host):
+def _open_web(host, anchor, url, cf_host, drop=True):
     from kivy.core.window import Window
     a = host.android()
     _close_web()
@@ -611,7 +611,8 @@ def _open_web(host, anchor, url, cf_host):
         except Exception:
             pass
         try:   # drop an old Cloudflare cookie so a fresh check is made
-            cm.setCookie("https://" + cf_host + "/", "cf_clearance=; Max-Age=0; Path=/")
+            if drop:
+                cm.setCookie("https://" + cf_host + "/", "cf_clearance=; Max-Age=0; Path=/")
             cm.flush()
         except Exception:
             pass
@@ -698,6 +699,237 @@ def cf_failed(host, page, cf_host, cf_url):
     host.back_button("Back")
 
 
+# ---- Export all hosts (WebView) -> private repo yt-exports (group=dlpsgame in meta.json) ----
+
+EXPORT_GROUP = "dlpsgame"
+EXPORT_WAIT = 7        # seconds the page may run after it is loaded (its scripts call their APIs)
+EXPORT_MAX = 90        # seconds for one host (a Cloudflare check included)
+
+HOOK_JS = r"""(function(){if(window.__ytb){return "have";}var L=window.__ytb=[];function add(o){if(L.length<200){L.push(o);}}
+var of=window.fetch;
+if(of){window.fetch=function(a,b){var u=(a&&a.url)?a.url:String(a);var m=(b&&b.method)?b.method:((a&&a.method)?a.method:"GET");var bd=(b&&b.body)?String(b.body).slice(0,5000):"";var p=of.apply(this,arguments);
+p.then(function(r){var c=r.clone();c.text().then(function(t){add({type:"fetch",method:m,url:u,status:r.status,body:bd,resp:t.slice(0,20000)});}).catch(function(){add({type:"fetch",method:m,url:u,status:r.status,body:bd});});}).catch(function(){});return p;};}
+var X=XMLHttpRequest.prototype,oo=X.open,os=X.send;
+X.open=function(m,u){this.__m=m;this.__u=u;return oo.apply(this,arguments);};
+X.send=function(b){var x=this;x.addEventListener("loadend",function(){var t="";try{if(x.responseType===""||x.responseType==="text"){t=String(x.responseText).slice(0,20000);}}catch(e){}add({type:"xhr",method:x.__m,url:String(x.__u),status:x.status,body:b?String(b).slice(0,5000):"",resp:t});});return os.apply(this,arguments);};
+return "ok";})()"""
+
+PROBE_JS = r"""JSON.stringify({rs:document.readyState,t:document.title,u:location.href,h:!!window.__ytb})"""
+
+DUMP_JS = r"""(function(){var s={local:{},session:{}};
+try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);s.local[k]=String(localStorage.getItem(k)).slice(0,5000);}}catch(e){}
+try{for(var j=0;j<sessionStorage.length;j++){var q=sessionStorage.key(j);s.session[q]=String(sessionStorage.getItem(q)).slice(0,5000);}}catch(e){}
+var res=[];try{res=performance.getEntriesByType("resource").slice(0,300).map(function(e){return {type:"resource",url:e.name,kind:e.initiatorType};});}catch(e){}
+var h="";try{h=document.documentElement.outerHTML.slice(0,600000);}catch(e){}
+return JSON.stringify({storage:s,hooked:window.__ytb||[],resources:res,url:location.href,title:document.title,html:h});})()"""
+
+
+def _unq(raw):
+    s = str(raw if raw is not None else "")
+    if s in ("", "null"):
+        return None
+    try:
+        v = json.loads(s)
+        if isinstance(v, str):
+            v = json.loads(v)
+        return v
+    except Exception:
+        return None
+
+
+def _eval_js(js, key):
+    wv = W["web"]
+    if wv is None:
+        return
+
+    def got(raw):
+        if key:
+            W[key] = _unq(raw)
+    cb = _Value(got)
+    _keep(cb)
+    _ui(lambda: wv.evaluateJavascript(js, cb))
+
+
+def _export_targets(res):
+    """One link per file-host domain: [(host name, domain, url)]."""
+    seen, out = set(), []
+    for g in res["groups"]:
+        for _label, hn, u in g["rows"]:
+            d = _host(u)
+            if d and d not in seen:
+                seen.add(d)
+                out.append((hn, d, u))
+    return out
+
+
+def _cookies_txt(url, ck):
+    d = _host(url)
+    lines = ["# Netscape HTTP Cookie File"]
+    for part in (ck or "").split(";"):
+        if "=" not in part:
+            continue
+        n, v = part.strip().split("=", 1)
+        lines.append(".%s\tTRUE\t/\tFALSE\t0\t%s\t%s" % (d, n, v))
+    return "\n".join(lines) + "\n"
+
+
+def _export_pack(host, res, target, dump, state):
+    """(folder, files) of one export, built with core/page_export.build_files; meta.json gets group=dlpsgame."""
+    from core import page_export
+    hn, _dom, url = target
+    final = str(dump.get("url") or url)
+    try:
+        cm = host.android().autoclass("android.webkit.CookieManager").getInstance()
+        ck = str(cm.getCookie(final) or "")
+    except Exception:
+        ck = ""
+    net = list(dump.get("hooked") or []) + list(dump.get("resources") or [])
+    storage = json.dumps(dump.get("storage") or {}, ensure_ascii=False)
+    where, files = page_export.build_files(url, W["ua"], _cookies_txt(final, ck), net, [], storage,
+                                           str(dump.get("html") or ""))
+    try:
+        meta = json.loads(files["meta.json"])
+    except ValueError:
+        meta = {}
+    meta.update({"group": EXPORT_GROUP, "tool": "dlpsgame_links", "host_name": hn, "game": res["title"],
+                 "final_url": final, "page_title": str(dump.get("title") or ""), "state": state,
+                 "cookie_count": len([p for p in ck.split(";") if "=" in p]),
+                 "hooked_calls": len(dump.get("hooked") or [])})
+    files["meta.json"] = json.dumps(meta, ensure_ascii=False, indent=2)
+    return where, files
+
+
+def export_screen(host, res):
+    """Opens one link of every file host in a real browser view of the app, waits until it is loaded
+    (Cloudflare check included), reads cookies, storage, page HTML and the page's own API calls, and uploads
+    them to the private repo yt-exports (group=dlpsgame in meta.json)."""
+    targets = _export_targets(res)
+    if PythonJavaClass is None or host.android() is None or not targets:
+        host.title("Not available")
+        host.text("The browser view needs the Android WebView, so it only works on the phone.")
+        host.back_button("Back")
+        return
+    st = {"i": 0, "stage": "load", "t0": time.time(), "t1": 0.0, "ready": None, "stop": False, "skip": False,
+          "up": None, "msg": "", "log": [], "state": "", "where": ""}
+    W["probe"] = None
+    W["dump"] = None
+    host.title("Export all hosts (%d)" % len(targets))
+    host.status()
+    host.set_status("Starting the browser view...")
+
+    def cancel():
+        st["stop"] = True
+        _close_web()
+        host.back()
+    host.button("Skip this host", lambda: st.__setitem__("skip", True))
+    host.button("Close window", cancel)
+    anchor = host.back_button("Back (cancel)", to=cancel)
+    _watch(host)
+
+    def start(i):
+        st.update(i=i, stage="load", t0=time.time(), ready=None, skip=False, up=None)
+        W["probe"] = None
+        W["dump"] = None
+        _open_web(host, anchor, targets[i][2], targets[i][1], False)
+
+    def nxt(note):
+        st["log"].append("%s: %s" % (targets[st["i"]][1], note))
+        if st["i"] + 1 < len(targets):
+            start(st["i"] + 1)
+        else:
+            st["stop"] = True
+            _close_web()
+            host.replace(export_done, st["log"])
+
+    def tick():
+        if st["stop"]:
+            return
+        if W["err"]:
+            host.set_status("Browser error: " + W["err"].strip().splitlines()[-1][:110])
+            W["err"] = None
+        if st["skip"]:
+            st["skip"] = False
+            nxt("skipped")
+            return
+        now = time.time()
+        tag = "%d/%d %s" % (st["i"] + 1, len(targets), targets[st["i"]][0])
+        if st["stage"] == "load":
+            if W["web"] is None:
+                if now - st["t0"] > 8:
+                    nxt("the browser view was not created")
+                return
+            el = now - st["t0"]
+            pr = W["probe"] or {}
+            title = str(pr.get("t") or "").lower()
+            checking = "just a moment" in title or "attention required" in title
+            rs = pr.get("rs")
+            if rs in ("interactive", "complete") and not pr.get("h"):
+                _eval_js(HOOK_JS, None)
+            if rs == "complete" and not checking:
+                if st["ready"] is None:
+                    st["ready"] = now
+            else:
+                st["ready"] = None
+            _eval_js(PROBE_JS, "probe")
+            if (st["ready"] and now - st["ready"] >= EXPORT_WAIT) or el > EXPORT_MAX:
+                st["state"] = "ok" if st["ready"] else "timeout: page not fully loaded or a check was not passed"
+                st["stage"] = "collect"
+                st["t1"] = now
+                W["dump"] = None
+                _eval_js(DUMP_JS, "dump")
+            elif checking:
+                host.set_status("%s: Cloudflare check... %d s. Tap the checkbox if it shows." % (tag, el))
+            else:
+                host.set_status("%s: loading and letting the page run... %d s" % (tag, el))
+        elif st["stage"] == "collect":
+            d = W["dump"]
+            if d is None:
+                if now - st["t1"] > 20:
+                    nxt("could not read the page (no JavaScript answer)")
+                else:
+                    host.set_status("%s: reading the page..." % tag)
+                return
+            try:
+                where, files = _export_pack(host, res, targets[st["i"]], d, st["state"])
+            except Exception as e:
+                nxt("pack failed: %s" % str(e)[:100])
+                return
+            st["where"] = where
+            st["stage"] = "upload"
+            st["t1"] = now
+            st["up"] = None
+            st["msg"] = "Uploading..."
+            try:
+                from services import page_export_service
+                page_export_service.start_upload(where, files, lambda t: st.__setitem__("msg", t),
+                                                 lambda r: st.__setitem__("up", r))
+            except Exception as e:
+                nxt("upload not started: %s" % str(e)[:100])
+        elif st["stage"] == "upload":
+            r = st["up"]
+            if r is None:
+                host.set_status("%s: %s" % (tag, st["msg"]))
+                if now - st["t1"] > 120:
+                    nxt("upload timed out")
+                return
+            if r.get("ok"):
+                nxt("%s -> %s" % (st["state"], r.get("path")))
+            else:
+                nxt("upload failed: %s" % str(r.get("error"))[:120])
+    host.every(1.0, tick)
+    host.after(0.4, lambda: start(0))
+
+
+def export_done(host, log):
+    _close_web()
+    bad = [x for x in log if "->" not in x]
+    host.title("Export done: %d ok, %d problem(s)" % (len(log) - len(bad), len(bad)))
+    host.text("Saved in the private repo yt-exports, group=%s in meta.json.\n\n%s" % (EXPORT_GROUP, "\n".join(log)))
+    host.status()
+    host.button("Copy summary", lambda: (host.copy("\n".join(log)), host.set_status("Copied")))
+    host.back_button("Back")
+
+
 def show_error(host, msg, report, saved):
     _close_web()
     host.title("Failed")
@@ -721,6 +953,9 @@ def show_results(host, res, report, saved):
         host.button("Copy all links", lambda: (host.copy(urls), host.set_status("Copied %d links" % len(allrows))))
         host.button("Share links", lambda: host.share_text(full))
     host.button("Copy log", lambda: (host.copy(report), host.set_status("Log copied")))
+    targets = _export_targets(res)
+    if targets and PythonJavaClass is not None:
+        host.button("Export all hosts (%d) to yt-exports" % len(targets), lambda: host.show(export_screen, res))
     shown = 0
     for g in res["groups"]:
         host.text(g["title"] + ("\nPassword: " + g["password"] if g["password"] else ""))
