@@ -9,9 +9,10 @@ nothing, the last page is saved in config/diag-results/dlpsgame-host-datanodes.j
 
 Adapter contract: see lab/hosts/vikingfile.py (+ optional CLICK_EACH, NEEDS_HTML). Pure: no Kivy.
 """
+import html as _html
 import json
 import re
-from urllib.parse import unquote_plus, urlparse
+from urllib.parse import unquote, unquote_plus, urlparse
 
 NAME = "DataNodes"
 DOMAINS = ("datanodes.to",)
@@ -40,8 +41,28 @@ def _is_page(u):
     return h in ("datanodes.to", "www.datanodes.to")
 
 
-def _found(u):
-    name = unquote_plus(urlparse(u).path.rstrip("/").rsplit("/", 1)[-1])
+def _dec(u):
+    # the site answers with a percent-encoded link (https%3A%2F%2F...)
+    return unquote(u) if re.match(r"https?%3a", u, re.I) else u
+
+
+def _ok(u):
+    p = urlparse(u)
+    if not p.hostname or _is_page(u):
+        return False
+    return bool(_FILE_RE.match(u + '"')) or "/download/" in p.path
+
+
+def _title(dump):
+    h = dump.get("html") or ""
+    m = re.search(r'og:title"\s+content="([^"]+)"', h)
+    t = _html.unescape(_html.unescape(m.group(1))) if m else ""
+    t = re.sub(r"\s*\([\d.,]+\s*[KMGT]?B\)\s*$", "", t).strip()
+    return t or str(dump.get("title") or "")
+
+
+def _found(u, name=""):
+    name = name or unquote_plus(urlparse(u).path.rstrip("/").rsplit("/", 1)[-1])
     return {"direct": u, "name": name, "note": "DataNodes link (standard speed; may be tied to this network)."}
 
 
@@ -71,10 +92,11 @@ def extract(dump):
         except ValueError:
             continue
         for u in _walk(j):
-            if not _is_page(u) and _FILE_RE.match(u + '"'):
-                return _found(u)
+            u = _dec(u)
+            if _ok(u):
+                return _found(u, _title(dump))
     html = (dump.get("html") or "").replace("&amp;", "&").replace("\\u0026", "&").replace("\\/", "/")
     for m in _FILE_RE.finditer(html):
         if not _is_page(m.group(0)):
-            return _found(m.group(0))
+            return _found(m.group(0), _title(dump))
     return None
