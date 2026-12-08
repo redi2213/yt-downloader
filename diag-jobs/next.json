@@ -1,1 +1,1 @@
-{"id": "rubika-media-293705-b-1795768205", "title": "Rubika getMedia shape for episode 293705 (real auth)", "steps": [{"step": "rubika_media_info", "url": "https://vod.rubika.ir/media/293705"}]}
+{"id": "share-google-redirect-1796732400", "title": "Where does share.google short link go (YouTube?)", "steps": [{"step": "redirects", "url": "https://share.google/CEcIw2MvHsN8c1Rph", "hops": 8}, {"step": "probe", "url": "https://share.google/CEcIw2MvHsN8c1Rph"}]}
