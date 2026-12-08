@@ -77,7 +77,7 @@ def _fetch_formats_thread(job_manager, job, on_status, on_complete):
 
         conclusion = workflows.wait_for_run(run_id, on_status=_status_relay(job, on_status))
         if conclusion != "success":
-            job_manager.complete(job, ok=False, error=f"Could not fetch qualities ({conclusion})")
+            job_manager.complete(job, ok=False, error=f"Could not fetch qualities ({workflows.conclusion_text(conclusion)})")
             _emit_complete(on_complete, job)
             return
 
@@ -142,7 +142,7 @@ def _download_thread(job_manager, job, format_id, audio_only, on_status, on_comp
         if job.is_done:
             return  # cancelled, or the user chose to reselect a quality, while waiting
         if conclusion != "success":
-            job_manager.complete(job, ok=False, error=f"Download failed ({conclusion})")
+            job_manager.complete(job, ok=False, error=f"Download failed ({workflows.conclusion_text(conclusion)})")
             _emit_complete(on_complete, job)
             return
 
