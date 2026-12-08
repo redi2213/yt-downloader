@@ -1,19 +1,10 @@
 DLPSGame links log
-2026-12-08 07:07:10 UTC
+2026-12-08 07:16:25 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.90 id=dlpsgame_links
-page: https://dlpsgame.com/action-henk-ps4-pkg/
+page: 
 
 --- steps ---
-GET https://dlpsgame.com/action-henk-ps4-pkg/ -> HTTP 200, 104554 bytes
-game page: Action Henk, 1 group(s)
-  middle page read from the phone's browser view (16933 bytes)
-  middle page downloadgameps3.net: 4 link(s), password found
 
 --- result ---
-OK: 4 link(s) for Action Henk
- CUSA02892 – USA Game (v1.02) (2.50+) | password: (DLPSGAME.COM) | ok
-   Akia | AkiraBox | https://akirabox.to/jar3XbKrQG2d/file
-   Rootz | Rootz | https://www.rootz.so/d/264lHc
-   Viki | VikingFile | https://vikingfile.com/f/kWwmXPu4Ev
-   Data | DataNodes | https://datanodes.to/7ynza34pb7md/(DLPSGAME.COM)--CUSA02892_(V1.02).rar
+FAILED: Give a dlpsgame.com game page link
