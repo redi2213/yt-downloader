@@ -1427,11 +1427,67 @@ def _export_pack(host, res, target, dump, state):
     return where, files
 
 
-def export_screen(host, res):
+EXPORT_DONE_KEY = "export_done"   # {domain: epoch of the last successful export}
+
+
+def _exported(host):
+    try:
+        v = host.store.get(EXPORT_DONE_KEY, {})
+    except Exception:
+        v = {}
+    return v if isinstance(v, dict) else {}
+
+
+def _mark_exported(host, domain):
+    try:
+        v = _exported(host)
+        v[domain] = int(time.time())
+        host.store.set(EXPORT_DONE_KEY, v)
+    except Exception:
+        pass
+
+
+def export_pick(host, res, sel=None):
+    """Choose which hosts to export. Hosts exported before start unticked (shown with their date)."""
+    targets = _export_targets(res)
+    done = _exported(host)
+    if sel is None:
+        sel = [d for _hn, d, _u in targets if d not in done]
+    chosen = set(sel)
+    host.title("Export hosts: choose (%d of %d)" % (len(chosen), len(targets)))
+    host.status()
+
+    def toggle(d):
+        n = set(chosen)
+        n.symmetric_difference_update({d})
+        host.replace(export_pick, res, sorted(n))
+
+    def go():
+        if not chosen:
+            host.set_status("Choose at least one host")
+            return
+        host.show(export_screen, res, sorted(chosen))
+    host.button("Start export (%d)" % len(chosen), go)
+    host.button("Select all", lambda: host.replace(export_pick, res, [d for _h, d, _u in targets]))
+    host.button("Select none", lambda: host.replace(export_pick, res, []))
+    for hn, d, _u in targets:
+        when = ""
+        if d in done:
+            try:
+                when = "  (exported " + time.strftime("%m-%d", time.localtime(done[d])) + ")"
+            except Exception:
+                when = "  (exported before)"
+        host.button("%s %s [%s]%s" % ("[x]" if d in chosen else "[ ]", hn, d, when), lambda d=d: toggle(d))
+    host.back_button("Back")
+
+
+def export_screen(host, res, only=None):
     """Opens one link of every file host in a real browser view of the app, waits until it is loaded
     (Cloudflare check included), reads cookies, storage, page HTML and the page's own API calls, and uploads
     them to the private repo yt-exports (group=dlpsgame in meta.json)."""
     targets = _export_targets(res)
+    if only is not None:
+        targets = [t for t in targets if t[1] in set(only)]
     if PythonJavaClass is None or host.android() is None or not targets:
         host.title("Not available")
         host.text("The browser view needs the Android WebView, so it only works on the phone.")
@@ -1462,6 +1518,8 @@ def export_screen(host, res):
 
     def nxt(note):
         st["log"].append("%s: %s" % (targets[st["i"]][1], note))
+        if "->" in note:
+            _mark_exported(host, targets[st["i"]][1])
         if st["i"] + 1 < len(targets):
             start(st["i"] + 1)
         else:
@@ -1745,7 +1803,7 @@ def show_results(host, res, report, saved):
     host.button("Copy log", lambda: (host.copy(report), host.set_status("Log copied")))
     targets = _export_targets(res)
     if targets and PythonJavaClass is not None:
-        host.button("Export all hosts (%d) to yt-exports" % len(targets), lambda: host.show(export_screen, res))
+        host.button("Export all hosts (%d) to yt-exports" % len(targets), lambda: host.show(export_pick, res))
     shown = 0
     for g in res["groups"]:
         host.text(g["title"] + ("\nPassword: " + g["password"] if g["password"] else ""))
