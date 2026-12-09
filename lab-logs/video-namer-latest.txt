@@ -1,20 +1,20 @@
 Video namer full log
-saved (UTC): 2026-12-09 21:17:52
+saved (UTC): 2026-12-09 21:19:22
 python: 3.14.2 | platform: android
 ffmpeg at /storage/emulated/0/Download/ffmpeg: yes
 keys: stashdb=set thepornDB=set
 settings: {"mode": "all", "preset": "{performers} - {title} ({date})", "slots": ["performers", "title", "studio", "quality", "none", "none", "none", "none"], "sep": " - ", "workers": 3, "recursive": true, "dry_run": false, "log_mask": false}
 file names masked: no
 ---- events ----
-00:47:24 === scan started ===
-00:47:24 folder=/storage/C4A8-23F6/Android/fast/5 mode=all flags={'stash_on': True, 'hash_on': True, 'use_meta': True, 'use_tpdb': True, 'use_text': True} template={performers} - {title} ({date}) workers=3 recursive=True dry_run=False
-00:47:24 scan: 1 video(s) found; recursive=True workers=3 hash=True metadata=True tpdb=True text=True
-00:47:24 oshash: 1/1 hashed (0.0s)
-00:47:25 StashDB oshash: 0/1 found (0.9s)
-00:47:25 phash needed for 1 file(s)
-00:47:36 phash/probe error: Young Cuban Trans Goddess Gets Railed by Older Man feat. Bigdanny10 – Blonde, Latina, Big Tits, Big Ass, Transgender 4K Porn xHamster.mp4: only 0/25 frames | ffmpeg: 000792a41e780] [dec:av1 @ 0xb40000792a4dc8c0] Terminating thread with return code -1145393733 (Unknown error 1145393733)
-00:47:36 after phash: 0 scene(s) found, 0 hashed, 1 error(s) (12.4s)
-00:47:38 ThePornDB: 0 found
-00:47:40 text search: 0 found, 0 error(s)
-00:47:40 file: filimo/Young Cuban Trans Goddess Gets Railed by Older Man feat. Bigdanny10 – Blonde, Latina, Big Tits, Big Ass, Transgender 4K Porn xHamster.mp4 | oshash=43382d2775737572 phash=None | ERROR: only 0/25 frames | ffmpeg: 000792a41e780] [dec:av1 @ 0xb40000792a4dc8c0] Terminating thread with ret | -
-00:47:40 scan done in 16.1s: 1 video(s), 0 named, 1 not named
+00:48:59 === scan started ===
+00:48:59 folder=/storage/C4A8-23F6/Android/fast/5 mode=all flags={'stash_on': True, 'hash_on': True, 'use_meta': True, 'use_tpdb': True, 'use_text': True} template={performers} - {title} ({date}) workers=3 recursive=True dry_run=False
+00:48:59 scan: 1 video(s) found; recursive=True workers=3 hash=True metadata=True tpdb=True text=True
+00:48:59 oshash: 1/1 hashed (0.0s)
+00:49:00 StashDB oshash: 0/1 found (0.9s)
+00:49:00 phash needed for 1 file(s)
+00:49:12 phash/probe error: Young Cuban Trans Goddess Gets Railed by Older Man feat. Bigdanny10 – Blonde, Latina, Big Tits, Big Ass, Transgender 4K Porn xHamster.mp4: only 0/25 frames | ffmpeg: 0007e4d6b6780] [dec:av1 @ 0xb400007e4d7748c0] Terminating thread with return code -1145393733 (Unknown error 1145393733)
+00:49:12 after phash: 0 scene(s) found, 0 hashed, 1 error(s) (13.1s)
+00:49:13 ThePornDB: 0 found
+00:49:15 text search: 0 found, 0 error(s)
+00:49:15 file: filimo/Young Cuban Trans Goddess Gets Railed by Older Man feat. Bigdanny10 – Blonde, Latina, Big Tits, Big Ass, Transgender 4K Porn xHamster.mp4 | oshash=43382d2775737572 phash=None | ERROR: only 0/25 frames | ffmpeg: 0007e4d6b6780] [dec:av1 @ 0xb400007e4d7748c0] Terminating thread with ret | -
+00:49:15 scan done in 16.1s: 1 video(s), 0 named, 1 not named
