@@ -1,0 +1,62 @@
+Video namer full log
+saved (UTC): 2026-12-09 21:39:31
+python: 3.14.2 | platform: android
+ffmpeg at /storage/emulated/0/Download/ffmpeg: yes
+keys: stashdb=set thepornDB=set
+settings: {"mode": "all", "preset": "{performers} - {title} ({date})", "slots": ["performers", "title", "studio", "quality", "none", "none", "none", "none"], "sep": " - ", "workers": 6, "recursive": true, "dry_run": false, "log_mask": true}
+file names masked: yes
+---- events ----
+01:08:04 === scan started ===
+01:08:04 folder=#41845901 mode=all flags={'stash_on': True, 'hash_on': True, 'use_meta': True, 'use_tpdb': True, 'use_text': True} template={performers} - {title} ({date}) workers=6 recursive=True dry_run=False
+01:08:04 scan: 8 video(s) found; recursive=True workers=6 hash=True metadata=True tpdb=True text=True
+01:08:04 oshash: 8/8 hashed (0.1s)
+01:08:05 StashDB oshash: 0/8 found (1.0s)
+01:08:05 phash needed for 8 file(s)
+01:08:29 after phash: 0 scene(s) found, 8 hashed, 0 error(s) (24.4s)
+01:08:30 ThePornDB hash OSHASH aa53c93b117f4da7 -> HTTP 200, 0 item(s)
+01:08:31 ThePornDB hash PHASH def7e19a928628a4 -> HTTP 200, 0 item(s)
+01:08:32 ThePornDB hash OSHASH f07d389d089066f5 -> HTTP 200, 0 item(s)
+01:08:33 ThePornDB hash PHASH f213b7d27380e515 -> HTTP 200, 0 item(s)
+01:08:34 ThePornDB hash OSHASH c77b918feef0b6af -> HTTP 200, 0 item(s)
+01:08:35 ThePornDB hash PHASH f318ff3b119c4780 -> HTTP 200, 0 item(s)
+01:08:37 ThePornDB hash OSHASH 714a3d3ff24edb6b -> HTTP 200, 0 item(s)
+01:08:38 ThePornDB hash PHASH aa4abb1d30bd91e2 -> HTTP 200, 0 item(s)
+01:08:39 ThePornDB hash OSHASH d58d4273bc5b7cab -> HTTP 200, 0 item(s)
+01:08:40 ThePornDB hash PHASH cf0b47cb4d719e04 -> HTTP 200, 0 item(s)
+01:08:41 ThePornDB hash OSHASH 2a1c161ce3ac5c69 -> HTTP 200, 0 item(s)
+01:08:42 ThePornDB hash PHASH 855696dcdb23a1c3 -> HTTP 200, 0 item(s)
+01:08:44 ThePornDB hash OSHASH e68d37fcf8585c70 -> HTTP 200, 0 item(s)
+01:08:44 ThePornDB hash PHASH e566b2ba6a6e9805 -> HTTP 200, 0 item(s)
+01:08:46 ThePornDB hash OSHASH e61122b52b749e20 -> HTTP 200, 0 item(s)
+01:08:46 ThePornDB hash PHASH c8f068097cd5553f -> HTTP 200, 0 item(s)
+01:08:47 ThePornDB hash: 0 found
+01:08:48 ThePornDB text 'Xander Corvus Angela White Clingier Than The Dress' -> HTTP 200, 1 item(s)
+01:08:51 ThePornDB text 'ANGELA WHITE Hard Anal Sex' -> HTTP 200, 6 item(s)
+01:08:52 ThePornDB text 'Angela White Dp compilation Jules Jordan Markus Du' -> HTTP 200, 0 item(s)
+01:08:54 ThePornDB text 'Big Tits at Work My Slutty Secretary scene starrin' -> HTTP 200, 0 item(s)
+01:08:56 ThePornDB text 'Brazzers Angela White Real Wife Stories' -> HTTP 200, 7 item(s)
+01:08:58 ThePornDB text 'EroticaX Angela White Passionate Tit Fuck BJ Big D' -> HTTP 200, 0 item(s)
+01:09:00 ThePornDB text 'Jules Jordan Angela White Gets Dpd In A Desolate W' -> HTTP 200, 1 item(s)
+01:09:00 ThePornDB text: Jules Jordan - Angela White Gets Dpd In A Desolate Warehouse -> score 0.65
+01:09:01 ThePornDB text 'Jules Jordan Angela White This Big Tit Aussie Gets' -> HTTP 200, 1 item(s)
+01:09:01 ThePornDB text: Jules Jordan - Angela White This Big Tit Aussie Gets Dpd - X -> score 0.60
+01:09:02 ThePornDB text: 2 found of 8, 0 error(s)
+01:09:02 ThePornDB total: 2 found
+01:09:11 text search: 0 found, 0 error(s)
+01:09:11 file: #cf3710e9.mp4 | oshash=aa53c93b117f4da7 phash=def7e19a928628a4 | not found | -
+01:09:11 file: #938125fc.mp4 | oshash=f07d389d089066f5 phash=f213b7d27380e515 | not found | -
+01:09:11 file: #cff488d9.mp4 | oshash=c77b918feef0b6af phash=f318ff3b119c4780 | not found | -
+01:09:11 file: #c505ba30.mp4 | oshash=714a3d3ff24edb6b phash=aa4abb1d30bd91e2 | not found | -
+01:09:11 file: #6be9b294.mp4 | oshash=d58d4273bc5b7cab phash=cf0b47cb4d719e04 | not found | -
+01:09:11 file: #0a11b4d4.mp4 | oshash=2a1c161ce3ac5c69 phash=855696dcdb23a1c3 | not found | -
+01:09:11 file: #d7f378ce.mp4 | oshash=e68d37fcf8585c70 phash=e566b2ba6a6e9805 | ThePornDB | #dfee04c4.mp4
+01:09:11 file: #d6e7f6a4.mp4 | oshash=e61122b52b749e20 phash=c8f068097cd5553f | ThePornDB | #9a916350.mp4
+01:09:11 scan done in 67.0s: 8 video(s), 2 named, 6 not named
+01:09:27 move: #d7f378ce.mp4 -> rename/#dfee04c4.mp4
+01:09:27 move: #d6e7f6a4.mp4 -> rename/#9a916350.mp4
+01:09:27 move: #cf3710e9.mp4 -> not-found/#cf3710e9.mp4
+01:09:27 move: #938125fc.mp4 -> not-found/#938125fc.mp4
+01:09:27 move: #cff488d9.mp4 -> not-found/#cff488d9.mp4
+01:09:27 move: #c505ba30.mp4 -> not-found/#c505ba30.mp4
+01:09:27 move: #6be9b294.mp4 -> not-found/#6be9b294.mp4
+01:09:27 move: #0a11b4d4.mp4 -> not-found/#0a11b4d4.mp4
