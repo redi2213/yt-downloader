@@ -24,7 +24,22 @@ from screens import browser_pages, browser_profiles, browser_tools
 from api import browser_prefs
 from services import browser_service
 
+try:                        # tools that use this browser (Lab ...) and the per-site ad rules
+    from core import ad_rules, browser_tool
+except Exception:           # an older app without them
+    ad_rules = browser_tool = None
+
 START_PAGE = "https://www.google.com"
+
+
+def _end_tool():
+    """The browser's Close button ends the session of a tool that opened this tab."""
+    if browser_tool is not None:
+        browser_tool.clear()
+
+
+def _bar_h(rows):
+    return rows * BTN_H + (rows - 1) * GAP
 
 
 def _tab_manager(nav):
@@ -211,7 +226,9 @@ def build(nav, url=None):
     sess.set_rules(browser_service.load_rules())        # the file types chosen in Browser settings
     state.flush()
 
-    bar = BoxLayout(orientation="vertical", size_hint_y=None, height=2 * BTN_H + GAP, spacing=GAP)
+    tool = browser_tool.for_tab(tab_id) if browser_tool is not None else None     # a tool opened this tab
+    rows = 3 if tool is not None else 2
+    bar = BoxLayout(orientation="vertical", size_hint_y=None, height=_bar_h(rows), spacing=GAP)
     row1 = BoxLayout(orientation="horizontal", size_hint_y=None, height=BTN_H, spacing=GAP)
     quick_profile = _quick_profile_button(nav, br)      # None when switched off in Browser settings
     q = quick_profile is not None
@@ -236,6 +253,30 @@ def build(nav, url=None):
     buttons["tabs"] = apptab_btn            # the app's tabs (named "App tab": the browser has its own tabs in Menu)
     bar.add_widget(row1)
     bar.add_widget(row2)
+    tool_ctx = None
+    if tool is not None:
+        tool_row = BoxLayout(orientation="horizontal", size_hint_y=None, height=BTN_H, spacing=GAP)
+        note = Label(text=tool.tool, size_hint_x=0.22, font_size="12sp", halign="center", valign="middle")
+        note.bind(size=lambda w, s: setattr(w, "text_size", (s[0], None)))
+        tool_row.add_widget(note)
+        tool_ctx = browser_tool.Ctx(tool, br, sess, state, lambda text: setattr(note, "text", text[:70]))
+        picks = list(tool.buttons) + [(tool.back_text, tool.return_to)]
+        share = 0.78 / len(picks)
+
+        def run_tool_button(fn, last):
+            try:
+                if last:                # back to the tool: the session ends
+                    tool_ctx.finish(fn)
+                else:
+                    fn(tool_ctx)
+            except Exception as e:
+                tool_ctx.say("Error: %s" % e)
+        for n, (text, fn) in enumerate(picks):
+            tb = Button(text=text, size_hint_x=share, font_size="12sp", halign="center", valign="middle")
+            tb.bind(size=lambda w, s: setattr(w, "text_size", (s[0] - dp(6), None)))
+            tb.bind(on_press=lambda i, fn=fn, last=(n == len(picks) - 1): run_tool_button(fn, last))
+            tool_row.add_widget(tb)
+        bar.add_widget(tool_row)
     nav.add(bar)
 
     def open_typed(*_args):
@@ -262,7 +303,7 @@ def build(nav, url=None):
     buttons["tabs"].bind(on_press=lambda i: _open_app_tabs(nav, br, state))
     buttons["btabs"].bind(on_press=lambda i: browser_pages.open_tabs(nav))     # the browser's own tabs
     buttons["menu"].bind(on_press=lambda i: browser_pages.open_menu(nav))
-    buttons["close"].bind(on_press=lambda i: (state.flush(), nav.show_home()))
+    buttons["close"].bind(on_press=lambda i: (_end_tool(), state.flush(), nav.show_home()))
 
     def place(_dt=None):
         # the WebView starts right under the bar; skip when another screen replaced this one meanwhile
@@ -287,15 +328,20 @@ def build(nav, url=None):
 
     Clock.schedule_once(check_profile, 1.0)
     browser_tools.apply_saved(br, state, tab_id)    # dark mode, blocking and this tab's desktop view reach the helper first
+    if ad_rules is not None:
+        try:
+            ad_rules.apply(br)                      # extra ad hosts / boxes of single sites
+        except Exception:
+            pass
 
     def relayout(on):
         # the Find row makes the bar one row taller; the WebView moves down with it
         if on and find.row.parent is None:
             bar.add_widget(find.row)
-            bar.height = 3 * BTN_H + 2 * GAP
+            bar.height = _bar_h(rows + 1)
         elif not on and find.row.parent is bar:
             bar.remove_widget(find.row)
-            bar.height = 2 * BTN_H + GAP
+            bar.height = _bar_h(rows)
         Clock.schedule_once(place, 0.1)
         Clock.schedule_once(place, 0.5)
 
@@ -340,6 +386,13 @@ def build(nav, url=None):
                 return
             br.load(new_tab)                # the tab limit is reached: open it here
         sess.merge(data)
+        if tool_ctx is not None and tool.on_tick is not None and not tool.done:
+            try:
+                tool.on_tick(tool_ctx)          # a tool that waits for something (a Cloudflare check ...)
+            except Exception as e:
+                tool_ctx.say("Error: %s" % e)
+            if tool.done:
+                return                          # the tool took the screen back
         menu = data.get("link_menu")
         if menu:
             # a link was pressed and held: its menu (background tab, copy, share ...)
