@@ -7,7 +7,8 @@ Optional last resort (default No): text search in StashDB by the cleaned file na
 Also: optional subfolders, duplicate detection (same oshash or near phash), Move not-found / Move duplicates buttons, Undo.
 Confirmed files are renamed AND moved into a "rename" sub-folder of the scanned folder. After Apply, files that
 are not found are moved to "not-found" automatically (errors stay, duplicates only move with their button).
-Custom preset: pick up to 5 parts (studio, date, year, title, performers) in any order + a separator.
+Custom preset: pick up to 8 parts (studio, parent studio, date, year, title, performers, tags, quality, duration) in any order + a separator.
+Quality (1080p, 4K...) and duration come from the file itself (ffmpeg); tags (max 3) and parent studio come from StashDB.
 All texts are English on purpose (Termux breaks Persian).
 Needs an arm64 static ffmpeg at Download/ffmpeg (run via linker64 from a private copy)."""
 import json
@@ -43,13 +44,17 @@ PRESETS = [
     ("Date - Studio - Title", "{date} - {studio} - {title}"),
     ("Performers - Title", "{performers} - {title}"),
     ("Title only", "{title}"),
+    ("Studio - Title [Quality]", "{studio} - {title} [{quality}]"),
+    ("Performers - Title (Date) [Quality]", "{performers} - {title} ({date}) [{quality}]"),
     ("Custom (parts below)", "custom"),
 ]
-FIELDS = ("studio", "date", "year", "title", "performers")
-SLOT_COUNT = 5
-SLOT_OPTS = [("(none)", "none"), ("Studio", "studio"), ("Date", "date"), ("Year", "year"),
-             ("Title", "title"), ("Performers", "performers")]
-DEFAULT_SLOTS = ["performers", "title", "date", "none", "none"]
+FIELDS = ("studio", "parent_studio", "date", "year", "title", "performers", "tags", "quality", "duration")
+SLOT_COUNT = 8
+TAGS_MAX = 3
+SLOT_OPTS = [("(none)", "none"), ("Studio", "studio"), ("Parent studio", "parent_studio"), ("Date", "date"),
+             ("Year", "year"), ("Title", "title"), ("Performers", "performers"), ("Tags (max %d)" % TAGS_MAX, "tags"),
+             ("Quality (1080p, 4K...)", "quality"), ("Duration", "duration")]
+DEFAULT_SLOTS = ["performers", "title", "date", "none", "none", "none", "none", "none"]
 SEPARATORS = [("Space - Space ( - )", " - "), ("Space", " "), ("Underscore (_)", "_"), ("Dot (.)", "."),
               ("Dash (-)", "-"), ("Comma + space (, )", ", ")]
 DEFAULT_SEP = " - "
@@ -456,6 +461,29 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
             raise
         _say(host, "oshash lookup failed, using phash for all files")
 
+    # step 1b: quality/duration from the file, only when the name uses them (not-found files are probed in step 2)
+    infos = {}
+    if _uses(tpl, "quality") or _uses(tpl, "duration"):
+        pf = [fp for fp in files if fp in scenes]
+        if pf:
+            try:
+                prunner = _ffmpeg()
+
+                def probe_one(fp):
+                    try:
+                        d, _m, size = _probe(prunner, fp)
+                        return fp, {"quality": _quality(size), "duration": d}
+                    except Exception:
+                        return fp, None
+
+                with ThreadPoolExecutor(max_workers=max(1, min(int(workers or 1), MAX_WORKERS))) as ex:
+                    for n, (fp, inf) in enumerate(ex.map(probe_one, pf), 1):
+                        _say(host, "Reading video info %d/%d" % (n, len(pf)))
+                        if inf:
+                            infos[fp] = inf
+            except RuntimeError:
+                _say(host, "ffmpeg not available: quality/duration skipped for found files")
+
     # step 2: phash only for files StashDB did not know by oshash
     todo = [fp for fp in files if fp not in scenes]
     hashes, metas, errors, durs = {}, {}, {}, {}
@@ -471,7 +499,9 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
             h, meta, err, dur = None, {}, None, None
             tmp = os.path.join(base, "w%d" % idx)
             try:
-                dur, meta = _probe(runner, fp)
+                dur, meta, size = _probe(runner, fp)
+                with lock:
+                    infos[fp] = {"quality": _quality(size), "duration": dur}
                 ck = cks.get(fp) or ckey(fp)
                 with lock:
                     h = cache.get(ck)
@@ -552,13 +582,13 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
             it["dup_of"] = os.path.relpath(dups[fp], folder)
         stem_base, src = None, None
         if fp in scenes:
-            stem_base = _name(tpl, scenes[fp])
+            stem_base = _name(tpl, scenes[fp], infos.get(fp))
             src = "StashDB"
         if not stem_base and use_meta:
             stem_base = _meta_name(metas.get(fp), old)
             src = "metadata"
         if not stem_base and fp in texts:
-            stem_base = _name(tpl, texts[fp][0])
+            stem_base = _name(tpl, texts[fp][0], infos.get(fp))
             src = "text search"
             it["score"] = texts[fp][1]
         if stem_base:
@@ -666,12 +696,63 @@ def _safe(out):
     return out[:180].strip() or None
 
 
-def _name(tpl, s):
-    """tpl = template string with {placeholders}, or {"fields": [...], "sep": "..."} (Custom preset: empty parts are skipped)."""
+def _uses(tpl, field):
+    """True when the template (string or Custom dict) contains this field."""
+    if isinstance(tpl, dict):
+        return field in (tpl.get("fields") or [])
+    return ("{%s}" % field) in str(tpl)
+
+
+def _fmt_dur(sec):
+    try:
+        sec = int(round(float(sec or 0)))
+    except Exception:
+        return ""
+    if sec <= 0:
+        return ""
+    h, r = divmod(sec, 3600)
+    m, s = divmod(r, 60)
+    if h:
+        return "%dh%02dm%02ds" % (h, m, s)
+    return "%dm%02ds" % (m, s) if m else "%ds" % s
+
+
+def _quality(size):
+    """(width, height) -> 1080p / 720p / 4K ... Uses the short side (works for vertical videos); the long side
+    only helps letterboxed videos (1920x800 -> 1080p)."""
+    if not size:
+        return ""
+    w, h = size
+    short, long_ = min(w, h), max(w, h)
+    if short >= 4000 or long_ >= 7000:
+        return "8K"
+    if short >= 2000 or long_ >= 3600:
+        return "4K"
+    if short >= 1300:
+        return "1440p"
+    if short >= 1000 or long_ >= 1800:
+        return "1080p"
+    if short >= 700 or long_ >= 1200:
+        return "720p"
+    if short >= 460 or long_ >= 800:
+        return "480p"
+    if short >= 340 or long_ >= 600:
+        return "360p"
+    return "%dp" % short
+
+
+def _name(tpl, s, fi=None):
+    """tpl = template string with {placeholders}, or {"fields": [...], "sep": "..."} (Custom preset: empty parts are skipped).
+    fi = file info {"quality", "duration"} from ffmpeg (optional); duration falls back to the StashDB scene."""
+    fi = fi or {}
     perf = ", ".join(p["performer"]["name"] for p in (s.get("performers") or []) if p.get("performer"))
     date = s.get("release_date") or s.get("date") or ""
-    vals = {"performers": perf, "title": s.get("title") or "", "studio": (s.get("studio") or {}).get("name") or "",
-            "date": date, "year": date[:4]}
+    studio = s.get("studio") or {}
+    tags = ", ".join(t["name"] for t in (s.get("tags") or [])[:TAGS_MAX] if t.get("name"))
+    vals = {"performers": perf, "title": s.get("title") or "", "studio": studio.get("name") or "",
+            "parent_studio": (studio.get("parent") or {}).get("name") or "",
+            "date": date, "year": date[:4], "tags": tags, "quality": fi.get("quality") or "",
+            "duration": _fmt_dur(fi.get("duration") or s.get("duration"))}
     if isinstance(tpl, dict):
         parts = [vals[f] for f in tpl.get("fields", []) if vals.get(f)]
         return _safe(str(tpl.get("sep", DEFAULT_SEP)).join(parts))
@@ -761,7 +842,7 @@ def _text_search(key, query, dur=None):
     scenes, last = None, None
     for date_field in ("release_date", "date"):
         for extra in (" duration", ""):
-            q = ("query($i:SceneQueryInput!){queryScenes(input:$i){scenes{id title %s%s studio{name} "
+            q = ("query($i:SceneQueryInput!){queryScenes(input:$i){scenes{id title %s%s studio{name parent{name}} tags{name} "
                  "performers{performer{name}}}}}" % (date_field, extra))
             body = {"query": q, "variables": {"i": {"text": query, "page": 1, "per_page": TEXT_PER_PAGE}}}
             data = None
@@ -800,7 +881,7 @@ def _query(key, hashes, algo="PHASH"):
     last = None
     for field in ("release_date", "date"):
         q = ("query($fp:[[FingerprintQueryInput!]!]!){findScenesBySceneFingerprints(fingerprints:$fp)"
-             "{id title %s studio{name} performers{performer{name}}}}" % field)
+             "{id title %s duration studio{name parent{name}} tags{name} performers{performer{name}}}}" % field)
         body = {"query": q, "variables": {"fp": [[{"hash": h, "algorithm": algo}] for h in hashes]}}
         data = _post(key, body)
         if data.get("errors"):
@@ -881,12 +962,24 @@ def _parse_meta(text):
     return meta
 
 
+def _video_size(err_text):
+    """(width, height) of the first real video stream from ffmpeg's banner text, or None (cover art is skipped)."""
+    for ln in err_text.splitlines():
+        if "Video:" not in ln or "Stream #" not in ln or "attached pic" in ln:
+            continue
+        m = re.search(r"(?<![0-9A-Za-z])(\d{2,5})x(\d{2,5})(?![0-9A-Za-z])", ln.split("Video:", 1)[1])
+        if m:
+            return int(m.group(1)), int(m.group(2))
+    return None
+
+
 def _probe(runner, fp):
-    """One ffmpeg call: (duration seconds, file metadata dict)."""
+    """One ffmpeg call: (duration seconds, file metadata dict, (width, height) or None)."""
     _, out, err = _run(runner + ["-hide_banner", "-i", fp, "-f", "ffmetadata", "-"], 60)
-    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err.decode("utf-8", "replace"))
+    etxt = err.decode("utf-8", "replace")
+    m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", etxt)
     dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
-    return dur, _parse_meta(out.decode("utf-8", "replace"))
+    return dur, _parse_meta(out.decode("utf-8", "replace")), _video_size(etxt)
 
 
 def _oshash(fp):
