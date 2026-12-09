@@ -995,18 +995,30 @@ def step_ffmpeg_test(host, path="", video="", ss=5):
                 words.add(parts[1])
         out.append("%s: %s" % (what, ", ".join("%s=%s" % (x, "yes" if x in words else "NO") for x in wants)))
     if video:
+        exts = (".mp4", ".mkv", ".avi", ".mov", ".webm", ".ts", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg")
+        if os.path.isdir(video):
+            files = sorted(os.path.join(video, n) for n in os.listdir(video) if n.lower().endswith(exts))
+        else:
+            files = [video]
+        out.append("frame grab at %ss from %d file(s) (names hidden: repo is public)" % (ss, len(files)))
         jpg = os.path.join(d, "frame.jpg")
-        try:
-            if os.path.exists(jpg):
-                os.remove(jpg)
-        except Exception:
-            pass
-        rc, o, dt = run(runner + ["-v", "error", "-ss", str(ss), "-i", video, "-frames:v", "1", "-vf", "scale=160:-2",
-                                  "-y", jpg], 90)
-        size = os.path.getsize(jpg) if os.path.exists(jpg) else 0
-        out.append("frame grab at %ss: rc=%s %.1fs jpg=%d bytes %s" % (ss, rc, dt, size, o.strip()[:150]))
+        total = 0.0
+        for i, fp in enumerate(files[:20], 1):
+            try:
+                if os.path.exists(jpg):
+                    os.remove(jpg)
+            except Exception:
+                pass
+            mb = os.path.getsize(fp) / 1048576.0 if os.path.exists(fp) else -1
+            rc, o, dt = run(runner + ["-v", "error", "-ss", str(ss), "-i", fp, "-frames:v", "1", "-vf", "scale=160:-2",
+                                      "-y", jpg], 60)
+            total += dt
+            size = os.path.getsize(jpg) if os.path.exists(jpg) else 0
+            out.append("  #%d %.0f MB: rc=%s %.1fs jpg=%d bytes %s" % (
+                i, mb, rc, dt, size, o.strip().replace(fp, "<file>")[:100]))
+        out.append("total grab time: %.1fs" % total)
     else:
-        out.append("frame grab: skipped (add video=<phone path of one video> to the job)")
+        out.append("frame grab: skipped (add video=<phone path of a video or folder> to the job)")
     return "\n".join(out)
 
 
