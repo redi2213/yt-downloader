@@ -29,7 +29,7 @@ MAX_TOTAL = 24000
 _LAST = {"report": "", "saved": ""}
 _PROBE = {"page": "", "media": [], "cookies": ""}
 JOB_PATH = "diag-jobs/next.json"
-VERSION = "2026-12-08a"
+VERSION = "2026-12-09a"
 AUTO_ENV = "YTB_DIAG_AUTO"   # process-wide token of the running auto loop (survives plugin reload)
 POLL_S = 15                  # seconds between checks of diag-jobs/next.json
 
@@ -897,6 +897,119 @@ def step_host_adapter(host, adapter="datanodes", folder=""):
     return "\n".join(out)
 
 
+def step_ffmpeg_test(host, path="", video="", ss=5):
+    """Can this phone run a static ffmpeg the user copied to a folder? Looks for the file (or `path`), checks it is an
+    arm64 ELF, copies it into the app's private folder, runs -version there (direct, then via linker64), lists the
+    decoders/filters we need and, if `video` is a phone path, grabs one frame from it."""
+    import shutil
+    import subprocess
+    out = ["machine: %s | python: %s" % (platform.machine(), sys.version.split()[0])]
+    try:
+        from jnius import autoclass
+        abis = list(autoclass("android.os.Build").SUPPORTED_ABIS)
+        out.append("android_api: %s | abis: %s" % (autoclass("android.os.Build$VERSION").SDK_INT, ",".join(abis)))
+    except Exception as e:
+        out.append("android_api: n/a (%s)" % str(e)[:60])
+    cands = [path] if path else []
+    for b in ("/storage/emulated/0/Download", "/storage/emulated/0/Download/Yt-bridge", "/storage/emulated/0", "/sdcard/Download"):
+        for n in ("ffmpeg", "ffmpeg-arm64", "ffmpeg.bin"):
+            cands.append(b + "/" + n)
+    w = shutil.which("ffmpeg")
+    if w:
+        cands.append(w)
+    seen, found = set(), []
+    for c in cands:
+        if c in seen:
+            continue
+        seen.add(c)
+        try:
+            if os.path.isfile(c):
+                found.append(c)
+        except Exception:
+            pass
+    try:
+        names = os.listdir("/storage/emulated/0/Download")
+        out.append("Download folder readable: %d entries, ffmpeg-like: %s" % (
+            len(names), [n for n in names if "ffmpeg" in n.lower()][:5]))
+    except Exception as e:
+        out.append("Download folder NOT readable: %s: %s" % (type(e).__name__, str(e)[:80]))
+    if not found:
+        return "\n".join(out + ["ffmpeg file not found. Copy an arm64 STATIC ffmpeg to /storage/emulated/0/Download/ffmpeg "
+                               "(or pass path in the job)."])
+    src = found[0]
+    out.append("file: %s (%d bytes; other candidates: %d)" % (src, os.path.getsize(src), len(found) - 1))
+    try:
+        with open(src, "rb") as f:
+            head = f.read(2048)
+        elf = head[:4] == b"\x7fELF"
+        mach = int.from_bytes(head[18:20], "little") if elf else None
+        dyn = any(x in head for x in (b"ld-linux", b"/lib/ld", b"linker64", b"/system/bin/linker"))
+        out.append("ELF: %s | class: %s | machine: %s (183=arm64, 40=arm32, 62=x86_64) | dynamic loader: %s" % (
+            elf, {1: "32", 2: "64"}.get(head[4]) if elf else "-", mach, dyn))
+    except Exception as e:
+        return "\n".join(out + ["cannot read file: %s: %s" % (type(e).__name__, str(e)[:100])])
+    priv = ""
+    try:
+        from kivy.app import App
+        priv = App.get_running_app().user_data_dir
+    except Exception:
+        pass
+    priv = priv or os.environ.get("ANDROID_PRIVATE") or os.getcwd()
+    d = os.path.join(priv, "ffmpeg_test")
+    os.makedirs(d, exist_ok=True)
+    dst = os.path.join(d, "ffmpeg")
+    try:
+        shutil.copyfile(src, dst)
+        os.chmod(dst, 0o755)
+        out.append("copied to private folder: OK (%s)" % os.path.basename(priv.rstrip("/")))
+    except Exception as e:
+        return "\n".join(out + ["copy FAILED: %s: %s" % (type(e).__name__, str(e)[:100])])
+
+    def run(cmd, timeout=40):
+        t = time.time()
+        try:
+            p = subprocess.run(cmd, capture_output=True, timeout=timeout)
+            return p.returncode, (p.stdout + p.stderr).decode("utf-8", "replace"), time.time() - t
+        except Exception as e:
+            return None, "%s: %s" % (type(e).__name__, str(e)[:140]), time.time() - t
+
+    runner = None
+    for tag, cmd in (("direct", [dst, "-version"]), ("via linker64", ["/system/bin/linker64", dst, "-version"]),
+                     ("from original path", [src, "-version"])):
+        rc, o, dt = run(cmd)
+        first = (o.strip().splitlines() or [""])[0][:110]
+        out.append("-version %s: rc=%s %.1fs | %s" % (tag, rc, dt, first))
+        if rc == 0 and runner is None and tag != "from original path":
+            runner = cmd[:-1]
+    if runner is None:
+        return "\n".join(out + ["RESULT: ffmpeg does NOT run from the app folder (Android blocks it or the binary is not "
+                               "static arm64) -> needs to be bundled in the APK (Build)."])
+    out.append("RESULT: ffmpeg RUNS (%s)" % ("direct" if len(runner) == 1 else "via linker64"))
+    for what, opt, wants in (("decoders", "-decoders", ("h264", "hevc", "vp9", "av1", "mpeg4")),
+                             ("filters", "-filters", ("scale", "tile", "fps", "select"))):
+        rc, o, dt = run(runner + ["-hide_banner", opt])
+        words = set()
+        for ln in o.splitlines():
+            parts = ln.split()
+            if len(parts) > 1:
+                words.add(parts[1])
+        out.append("%s: %s" % (what, ", ".join("%s=%s" % (x, "yes" if x in words else "NO") for x in wants)))
+    if video:
+        jpg = os.path.join(d, "frame.jpg")
+        try:
+            if os.path.exists(jpg):
+                os.remove(jpg)
+        except Exception:
+            pass
+        rc, o, dt = run(runner + ["-v", "error", "-ss", str(ss), "-i", video, "-frames:v", "1", "-vf", "scale=160:-2",
+                                  "-y", jpg], 90)
+        size = os.path.getsize(jpg) if os.path.exists(jpg) else 0
+        out.append("frame grab at %ss: rc=%s %.1fs jpg=%d bytes %s" % (ss, rc, dt, size, o.strip()[:150]))
+    else:
+        out.append("frame grab: skipped (add video=<phone path of one video> to the job)")
+    return "\n".join(out)
+
+
 def _adapter_step(name):
     return lambda host: step_host_adapter(host, name)
 
@@ -935,6 +1048,7 @@ STEPS = [
     ("github", "GitHub access (token, repo, branches)", step_github),
     ("runs", "Last workflow runs", step_runs),
     ("lablogs", "Lab failed-link logs (list)", step_lablogs),
+    ("ffmpeg_test", "ffmpeg test (can this phone run it?)", step_ffmpeg_test),
 ]
 
 
