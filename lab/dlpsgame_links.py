@@ -696,7 +696,7 @@ def _eval_title():
     _ui(lambda: wv.evaluateJavascript("document.title", cb))
 
 
-def cf_screen(host, page, cf_host, cf_url):
+def _cf_screen_legacy(host, page, cf_host, cf_url):
     """Opens the Cloudflare page in a real browser view of the app, waits until the check is
     passed, keeps the cookie and runs the link search again."""
     if PythonJavaClass is None or host.android() is None:
@@ -790,13 +790,150 @@ def cf_failed(host, page, cf_host, cf_url):
     host.back_button("Back")
 
 
+def _bt():
+    """core/browser_tool (the in-app browser used by tools); None on an app that has none or off the phone."""
+    try:
+        from core import browser_tool
+        return browser_tool if browser_tool.supported() else None
+    except Exception:
+        return None
+
+
+def _bt_title(html):
+    m = re.search(r"<title[^>]*>(.*?)</title>", html or "", re.I | re.S)
+    return H.unescape(m.group(1)).strip().lower() if m else ""
+
+
+def cf_screen(host, page, cf_host, cf_url):
+    """Passes the Cloudflare check in the IN-APP BROWSER (its cookies, ad and pop-up blocking, user agent), keeps the
+    cookie and runs the link search again. An app without core/browser_tool uses the old separate view."""
+    bt = _bt()
+    if bt is None:
+        return _cf_screen_legacy(host, page, cf_host, cf_url)
+    CF["tries"] = CF.get("tries", 0) + 1
+    host.title("Cloudflare check")
+    host.status()
+    host.set_status("Opening the page in the in-app browser... (up to 90 s). If a checkbox shows, tap it.")
+    st = {"t0": 0.0, "grab": 0.0, "poll": 0.0, "reload": 0, "busy": False, "done": False}
+
+    def tick(ctx):
+        if st["done"] or st["busy"]:
+            return
+        now = time.time()
+        if not st["t0"]:
+            st["t0"] = now
+        el = now - st["t0"]
+        title = ctx.title.lower()
+        if not st["grab"]:
+            ck, _ua = ctx.cookie(cf_url)
+            if el > 3 and "cf_clearance=" in ck and title and "just a moment" not in title:
+                st["grab"] = st["poll"] = now
+                ctx.say("Check passed. Reading the page...")
+            elif el > 90:
+                st["done"] = True
+                ctx.finish(lambda: host.replace(cf_failed, page, cf_host, cf_url))
+            else:
+                ctx.say("Waiting for the check... %d s. Tap the checkbox if it shows." % el)
+            return
+        if now - st["poll"] < 2.0:
+            return
+        st["poll"] = now
+        st["busy"] = True
+
+        def got(html):
+            st["busy"] = False
+            if st["done"]:
+                return
+            html = html or ""
+            now2 = time.time()
+            waited = now2 - st["grab"]
+            ttl = ctx.title.lower() or _bt_title(html)
+            ok = len(html) > 500 and "just a moment" not in ttl
+            rows = parse_middle(expand(html))[0] if ok else []
+            at = urlparse(ctx.url).path.rstrip("/")
+            want = urlparse(cf_url).path.rstrip("/")
+            if ok and not rows and want and at != want and st["reload"] < 2 and waited >= 6:
+                st["reload"] += 1       # after the check the site may send the browser to its home page: ask again
+                st["grab"] = st["poll"] = now2
+                ctx.load(cf_url)
+                ctx.say("The site opened %s. Opening the page again (%d)..." % (at or "/", st["reload"]))
+                return
+            if not rows and waited < 25:        # the page builds its link block with JS: wait for the host links
+                ctx.say("Check passed. Waiting for the host links... %d s" % waited)
+                return
+            st["done"] = True
+            if ok:
+                WHD[cf_url] = "<!-- loaded url: %s | wanted: %s | links: %d -->\n%s" % (
+                    ctx.url[:200], cf_url[:200], len(rows), html)
+                if rows:        # a page without host links is never reused as the middle page
+                    WH[cf_url] = html
+            ck2, ua2 = ctx.cookie(cf_url)
+            WV[cf_host] = {"cookie": ck2, "ua": ua2 or UA}
+            ctx.finish(lambda: host.replace(run, page, True))
+        ctx.read_html(got)
+
+    host.back_button("Back", to=host.back)
+    host.after(0.3, lambda: bt.start(host.nav, cf_url, "Cloudflare", [], host.back, on_tick=tick, back_text="Cancel") or
+               host.replace(_cf_screen_legacy, page, cf_host, cf_url))
+
+
+def browse_screen(host):
+    """dlpsgame.com in the IN-APP BROWSER: open a game, then 'Get links of this page' / 'Add to saved list' in the tool
+    row under the browser bar. 'Back to tool' returns here."""
+    bt = _bt()
+    if bt is None:
+        return _browse_screen_legacy(host)
+    host.title("Browse DLPSGame")
+    host.status()
+    host.set_status("Opening the in-app browser...")
+
+    def game_url(ctx):
+        url = ctx.url
+        p = urlparse(url)
+        if not p.netloc.lower().endswith("dlpsgame.com") or not p.path.strip("/"):
+            ctx.say("This is not a game page. Open a game first.")
+            return ""
+        return url
+
+    def get_links(ctx):
+        url = game_url(ctx)
+        if url:
+            W["last"] = url
+            ctx.finish(lambda: host.show(run, url))
+
+    def add_saved(ctx):
+        url = game_url(ctx)
+        if not url:
+            return
+        ctx.say("Reading the page...")
+
+        def put(html):
+            items = _saved(host)
+            if any(_skey(it.get("url")) == _skey(url) for it in items):
+                ctx.say("Already in the saved list.")
+                return
+            meta = parse_meta(html)
+            meta.update({"url": url, "title": page_title(html) if html else (ctx.title or "Game"),
+                         "added": int(time.time()), "state": "added"})
+            items.append(meta)
+            host.store.set(SAVED_KEY, items)
+            ctx.say("Added to the saved list (%d). %s" % (len(items), meta.get("id", "")))
+        ctx.read_html(put)
+
+    host.back_button("Back", to=host.back)
+    start = W.get("last") or BROWSE_URL
+    host.after(0.3, lambda: bt.start(host.nav, start, "DLPSGame",
+                                     [("Get links of this page", get_links), ("Add to saved list", add_saved)],
+                                     host.back) or host.replace(_browse_screen_legacy))
+
+
 # ---- Browse dlpsgame.com in a browser view, then get the links of the opened game page ----
 
 BROWSE_URL = "https://dlpsgame.com/"
 URL_JS = r"""JSON.stringify({url:location.href,title:document.title})"""
 
 
-def browse_screen(host):
+def _browse_screen_legacy(host):
     """Opens dlpsgame.com in a real browser view. Open a game, then tap 'Get links of this page'."""
     if PythonJavaClass is None or host.android() is None:
         host.title("Not available")
