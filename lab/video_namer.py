@@ -1361,17 +1361,33 @@ def _tpdb_scene(resp):
 
 
 def _tpdb_text(key, query, dur=None):
-    """ThePornDB text search (GET /scenes?parse=<cleaned name>). Returns (scene, score) of the best title match, or None."""
+    """ThePornDB text search (GET /scenes?parse=...). Tries the full cleaned name, then shorter variants.
+    Returns (scene, score) of the best title match, or None. Logs the best rejected candidate."""
     import urllib.parse
-    url = "%s?parse=%s&limit=10" % (TPDB_URL, urllib.parse.quote(query))
-    best, best_s = None, 0.0
-    for sc in _tpdb_scenes(_tpdb_fetch(key, url, "text '%s'" % query[:50])):
-        v = _title_score(query, sc, dur)
-        if v > best_s:
-            best, best_s = sc, v
-    if best is None or best_s < TEXT_MIN_SCORE:
-        return None
-    return best, best_s
+    words = query.split()
+    variants = [query]
+    if len(words) > 5:
+        variants.append(" ".join(words[:5]))
+    if len(words) > 6:
+        variants.append(" ".join(words[-4:]))
+    seen, best, best_s, rej, rej_s = set(), None, 0.0, None, 0.0
+    for vi, q in enumerate(variants):
+        if q in seen:
+            continue
+        seen.add(q)
+        if vi:
+            time.sleep(TPDB_PAUSE)
+        url = "%s?parse=%s&limit=10" % (TPDB_URL, urllib.parse.quote(q))
+        for sc in _tpdb_scenes(_tpdb_fetch(key, url, "text%s '%s'" % ("" if not vi else " (short)", q[:50]))):
+            v = _title_score(query, sc, dur)
+            if v > best_s:
+                best, best_s = sc, v
+        if best is not None and best_s >= TEXT_MIN_SCORE:
+            return best, best_s
+    if best is not None:
+        _log("ThePornDB text rejected: best score %.2f (min %.2f) title='%s' dur_file=%s dur_scene=%s"
+             % (best_s, TEXT_MIN_SCORE, best["title"][:60], dur, best.get("duration")))
+    return None
 
 
 def _tpdb_scenes(resp):
