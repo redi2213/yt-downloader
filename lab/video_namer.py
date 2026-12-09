@@ -2,6 +2,7 @@
 not found by oshash get the Stash-style perceptual hash (5x5 sprite, DCT phash) and a second StashDB
 lookup -> list "old name -> new name" that you confirm. Optional second source: the title inside the file
 metadata (shown in its own section at the end of Review, default Skip).
+Optional second source (default No): ThePornDB hash lookup for files StashDB did not find (own section, tagged [ThePornDB], default Skip).
 Optional last resort (default No): text search in StashDB by the cleaned file name for files still not found
 (own section at the very end of Review, tagged [text search], default Skip).
 Also: optional subfolders, duplicate detection (same oshash or near phash), Move not-found / Move duplicates buttons, Undo.
@@ -26,6 +27,8 @@ from concurrent.futures import ThreadPoolExecutor
 EXTS = (".mp4", ".mkv", ".avi", ".mov", ".webm", ".ts", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg")
 DEFAULT_TEMPLATE = "{performers} - {title} ({date})"
 STASH_URL = "https://stashdb.org/graphql"
+TPDB_URL = "https://api.theporndb.net/scenes"
+TPDB_PAUSE = 0.5
 DEFAULT_FOLDER = "/storage/emulated/0/Download"
 OUT_DIR = "rename"
 NF_DIR = "not-found"
@@ -62,7 +65,7 @@ _S = {"items": [], "rows": [], "runner": None}
 
 
 # ---------------------------------------------------------------- UI
-def build(host, change_key=False):
+def build(host, change_key=False, change_tpdb=False):
     host.title("Video namer")
     host.text("Reads every video in a folder, makes a fast oshash (phash only if not found), asks StashDB and shows old -> new "
               "names. Nothing is renamed until you confirm; confirmed files are moved to a '%s' sub-folder. "
@@ -81,7 +84,7 @@ def build(host, change_key=False):
     key = None
     if saved_key and not change_key:
         host.text("StashDB API key: saved (****%s)" % saved_key[-4:])
-        host.button("Change key", lambda: (_save_form(), host.replace(build, True)))
+        host.button("Change key", lambda: (_save_form(), host.replace(build, True, change_tpdb)))
     else:
         key = host.input("StashDB API key (saved after the first scan)")
 
@@ -109,6 +112,15 @@ def build(host, change_key=False):
     rec = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("recursive", False)))
     host.text("Scan file metadata (title tag) as a second source:")
     meta_opt = host.choice([("Yes", True), ("No", False)], default=bool(host.store.get("use_meta", True)))
+    host.text("Use ThePornDB as second source (only for files StashDB did not find; results shown in their own section, default Skip):")
+    tpdb_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("use_tpdb", False)))
+    saved_tpdb = (host.store.get("tpdb_key", "") or "").strip()
+    tkey = None
+    if saved_tpdb and not change_tpdb:
+        host.text("ThePornDB API key: saved (****%s)" % saved_tpdb[-4:])
+        host.button("Change ThePornDB key", lambda: (_save_form(), host.replace(build, change_key, True)))
+    else:
+        tkey = host.input("ThePornDB API key (only needed when the option above is Yes)")
     host.text("Text search for not-found videos (last step, needs more requests; results are less certain):")
     text_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("use_text", False)))
     host.status()
@@ -122,6 +134,7 @@ def build(host, change_key=False):
         host.store.set("recursive", bool(rec.value))
         host.store.set("use_meta", bool(meta_opt.value))
         host.store.set("use_text", bool(text_opt.value))
+        host.store.set("use_tpdb", bool(tpdb_opt.value))
 
     def go():
         f = (folder.text or "").strip()
@@ -133,6 +146,12 @@ def build(host, change_key=False):
         if not k:
             host.set_status("Enter the StashDB API key")
             return
+        tk = (tkey.text or "").strip() if tkey is not None else ""
+        tk = tk or saved_tpdb
+        use_tpdb = bool(tpdb_opt.value)
+        if use_tpdb and not tk:
+            host.set_status("Enter the ThePornDB API key")
+            return
         if preset.value == "custom":
             fields = _pick_fields([s.value for s in slots])
             if not fields:
@@ -143,6 +162,8 @@ def build(host, change_key=False):
             t = preset.value
         _save_form()
         host.store.set("stash_key", k)
+        if tk:
+            host.store.set("tpdb_key", tk)
         n = int(wk.value)
         recursive = bool(rec.value)
         use_meta = bool(meta_opt.value)
@@ -150,7 +171,7 @@ def build(host, change_key=False):
         host.set_status("Starting...")
 
         def work():
-            return _scan(host, f, k, t, n, recursive, use_meta, use_text)
+            return _scan(host, f, k, t, n, recursive, use_meta, use_text, tk if use_tpdb else None)
 
         def done(result, error):
             if error:
@@ -216,19 +237,24 @@ def _is_text(it):
     return bool(it.get("new")) and it.get("src") == "text search"
 
 
+def _is_tpdb(it):
+    return bool(it.get("new")) and it.get("src") == "ThePornDB"
+
+
 def _is_weak(it):
-    return _is_meta(it) or _is_text(it)
+    return _is_meta(it) or _is_text(it) or _is_tpdb(it)
 
 
 def review(host):
     items = _S["items"]
     stash = [i for i in items if i.get("new") and not _is_weak(i)]
+    tpdbs = [i for i in items if _is_tpdb(i)]
     metas = [i for i in items if _is_meta(i)]
     texts = [i for i in items if _is_text(i)]
     rest = [i for i in items if not i.get("new")]
     dups = [i for i in items if i.get("dup_of")]
-    host.title("Review (%d found, %d not found, %d metadata, %d text search, %d duplicate)"
-               % (len(stash), len(rest), len(metas), len(texts), len(dups)))
+    host.title("Review (%d found, %d not found, %d ThePornDB, %d metadata, %d text search, %d duplicate)"
+               % (len(stash), len(rest), len(tpdbs), len(metas), len(texts), len(dups)))
     host.text("Choose Skip for any you do not want. Applied files are renamed and moved to the '%s' folder; "
               "after Apply, not found files are moved to '%s' by themselves (files with an error stay). "
               "Duplicates only move when you press Move duplicates." % (OUT_DIR, NF_DIR))
@@ -253,6 +279,12 @@ def review(host):
         show_row(it)
     for it in rest:
         show_row(it)
+    if tpdbs:
+        host.text("---- ThePornDB suggestions (not in StashDB) ----\n"
+                  "Second source, found by file hash. Default Skip: check them first. "
+                  "A ThePornDB file left on Skip counts as not found.")
+        for it in tpdbs:
+            show_row(it)
     if metas:
         host.text("---- Metadata suggestions (not in StashDB) ----\n"
                   "Names from the title tag inside the file. Default Skip: check them first. "
@@ -324,7 +356,7 @@ def review(host):
         move_group(lambda it: bool(it.get("dup_of")), DUP_DIR)
 
     def copy_list():
-        ok = stash + metas + texts
+        ok = stash + tpdbs + metas + texts
         host.copy("\n".join("%s -> %s" % (i["old"], i["new"]) for i in ok) or "(empty)")
         host.set_status("Copied the list")
 
@@ -400,7 +432,7 @@ def _say(host, msg):
 
 
 # ---------------------------------------------------------------- scan
-def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_meta=True, use_text=False):
+def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_meta=True, use_text=False, tpdb_key=None):
     files = _list_videos(folder, recursive)
     if not files:
         raise RuntimeError("no videos in the folder")
@@ -542,6 +574,28 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
                 if found:
                     scenes[fp] = found[0]
 
+    # optional second source: ThePornDB (hash lookup), only for files StashDB did not know
+    tpdb = {}
+    if tpdb_key:
+        tcand = [fp for fp in files if fp not in scenes and (hashes.get(fp) or oshashes.get(fp))]
+        tfails = 0
+        for i, fp in enumerate(tcand):
+            _say(host, "Asking ThePornDB %d/%d" % (i + 1, len(tcand)))
+            try:
+                sc = _tpdb_lookup(tpdb_key, oshashes.get(fp), hashes.get(fp))
+            except RuntimeError as e:
+                if "rejected the API key" in str(e):
+                    _say(host, "ThePornDB rejected the API key, source skipped")
+                    break
+                tfails += 1
+                if tfails >= 5 and not tpdb:
+                    _say(host, "ThePornDB keeps failing, source skipped")
+                    break
+                continue
+            if sc:
+                tpdb[fp] = sc
+            time.sleep(TPDB_PAUSE)
+
     # phash already cached for oshash-found files helps duplicate detection (never computed just for it)
     for fp in files:
         if fp not in hashes and cks.get(fp) and cache.get(cks[fp]):
@@ -552,7 +606,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
     if use_text:
         cand = []
         for fp in files:
-            if fp in scenes or (use_meta and _meta_name(metas.get(fp), os.path.basename(fp))):
+            if fp in scenes or fp in tpdb or (use_meta and _meta_name(metas.get(fp), os.path.basename(fp))):
                 continue
             q = _clean_filename(os.path.basename(fp))
             if q:
@@ -584,6 +638,9 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
         if fp in scenes:
             stem_base = _name(tpl, scenes[fp], infos.get(fp))
             src = "StashDB"
+        if not stem_base and fp in tpdb:
+            stem_base = _name(tpl, tpdb[fp], infos.get(fp))
+            src = "ThePornDB"
         if not stem_base and use_meta:
             stem_base = _meta_name(metas.get(fp), old)
             src = "metadata"
@@ -905,6 +962,71 @@ def _post(key, body):
         req = urllib.request.Request(STASH_URL, data=raw, headers=hdr)
         with urllib.request.urlopen(req, timeout=60) as resp:
             return json.loads(resp.read().decode())
+
+
+# ---------------------------------------------------------------- ThePornDB
+def _tpdb_get(key, h, algo):
+    """GET /scenes?hash=<hash>&hashType=OSHASH|PHASH with Bearer key. {} when nothing is found."""
+    import urllib.parse
+    import urllib.request
+    import urllib.error
+    url = "%s?hash=%s&hashType=%s" % (TPDB_URL, urllib.parse.quote(str(h)), algo)
+    hdr = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": "yt-bridge-lab/1.0"}
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=40) as resp:
+                return json.loads(resp.read().decode()) or {}
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                raise RuntimeError("ThePornDB rejected the API key (HTTP %d)" % e.code)
+            if e.code == 404:
+                return {}
+            if attempt == 2:
+                raise RuntimeError("ThePornDB: HTTP %d" % e.code)
+            if e.code == 429:
+                try:
+                    wait = int(e.headers.get("Retry-After") or 5)
+                except Exception:
+                    wait = 5
+                time.sleep(min(max(wait, 1), 30))
+            else:
+                time.sleep(2 * (attempt + 1))
+        except Exception as e:
+            if attempt == 2:
+                raise RuntimeError("ThePornDB: %s" % str(e)[:100])
+            time.sleep(2 * (attempt + 1))
+    raise RuntimeError("ThePornDB: no answer")
+
+
+def _tpdb_scene(resp):
+    """First usable scene of a ThePornDB answer, mapped to the StashDB-like dict that _name expects."""
+    data = (resp or {}).get("data")
+    items = [data] if isinstance(data, dict) else (data if isinstance(data, list) else [])
+    for x in items:
+        if not isinstance(x, dict) or not (x.get("title") or "").strip():
+            continue
+        site = x.get("site") if isinstance(x.get("site"), dict) else {}
+        par = site.get("parent") or site.get("network") or {}
+        perfs = []
+        for p in (x.get("performers") or []):
+            nm = (p.get("name") if isinstance(p, dict) else str(p or "")) or ""
+            if nm.strip():
+                perfs.append({"performer": {"name": nm.strip()}})
+        tags = [{"name": t["name"]} for t in (x.get("tags") or []) if isinstance(t, dict) and t.get("name")]
+        return {"title": x["title"].strip(), "release_date": str(x.get("date") or "")[:10],
+                "duration": x.get("duration"), "performers": perfs, "tags": tags,
+                "studio": {"name": site.get("name") or "",
+                           "parent": {"name": (par.get("name") if isinstance(par, dict) else "") or ""}}}
+    return None
+
+
+def _tpdb_lookup(key, oshash, phash):
+    for algo, h in (("OSHASH", oshash), ("PHASH", phash)):
+        if h:
+            sc = _tpdb_scene(_tpdb_get(key, h, algo))
+            if sc:
+                return sc
+    return None
 
 
 # ---------------------------------------------------------------- ffmpeg + phash
