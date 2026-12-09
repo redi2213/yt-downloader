@@ -1,1 +1,1 @@
-{"id": "share-google-youtube-grep-1796733000", "title": "Is a YouTube link inside the share.google page HTML?", "steps": [{"step": "probe", "url": "https://share.google/CEcIw2MvHsN8c1Rph"}, {"step": "context", "pattern": "(youtu\\.be/|youtube\\.com/(watch|shorts|embed|live)|ytimg\\.com/vi/|videoId)", "label": "youtube clues", "width": 120, "limit": 15}]}
+{"id": "ffmpeg-folder-1796822521", "title": "ffmpeg frame grab from Angela folder", "steps": [{"step": "ffmpeg_test", "video": "/storage/emulated/0/Download/Test/Angela", "ss": 5}]}
