@@ -247,9 +247,9 @@ def parse_game(html):
             continue
         between = _text(body[max(pos, m.start() - 400):m.start()])
         pos = m.end()
-        clean = re.sub(r"[\s:–\-—|]+", "", between)
+        clean = re.sub(r"[\s:â\-â|]+", "", between)
         if cur is None or len(clean) > 3:
-            title = between[-110:].strip(" :–-—|")
+            title = between[-110:].strip(" :â-â|")
             title = re.sub(r"^.*?(?=CUSA|PPSA|BLUS|BLES|NPUB|NPEB)", "", title) or title
             cur = {"title": title or "Download", "items": []}
             groups.append(cur)
@@ -597,6 +597,18 @@ def _close_web():
         pass
 
 
+def _show_web(on):
+    """Hide/show the page view without destroying it (so the page stays as it was)."""
+    wv = W["web"]
+    if wv is None:
+        return
+    W["shown"] = bool(on)
+    try:
+        _ui(lambda: wv.setVisibility(0 if on else 8))
+    except Exception:
+        pass
+
+
 def _watch(host):
     from kivy.clock import Clock
     if W["watch"] is not None:
@@ -611,7 +623,13 @@ def _watch(host):
             _close_web()
             W["watch"] = None
             return False
-    W["watch"] = Clock.schedule_interval(check, 0.4)
+        try:   # another app tab is on screen: hide the page view (it is a native view over the whole app)
+            vis = bool(getattr(host.nav, "tab_visible", True))
+        except Exception:
+            vis = True
+        if W["web"] is not None and vis != W.get("shown", True):
+            _show_web(vis)
+    W["watch"] = Clock.schedule_interval(check, 0.1)
 
 
 def _open_web(host, anchor, url, cf_host, drop=True):
@@ -619,6 +637,7 @@ def _open_web(host, anchor, url, cf_host, drop=True):
     a = host.android()
     _close_web()
     gen = W["gen"]
+    W["shown"] = True
     top = _top_px(anchor)
     height = max(200, int(Window.height) - top)
     WebView = a.autoclass("android.webkit.WebView")
@@ -655,6 +674,12 @@ def _open_web(host, anchor, url, cf_host, drop=True):
         activity.addContentView(wv, params)
         wv.loadUrl(url)
         W["web"] = wv
+        try:
+            if not getattr(host.nav, "tab_visible", True):
+                W["shown"] = False
+                wv.setVisibility(8)
+        except Exception:
+            pass
 
     _ui(make)
 
