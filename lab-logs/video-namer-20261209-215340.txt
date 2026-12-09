@@ -1,0 +1,59 @@
+Video namer full log
+saved (UTC): 2026-12-09 21:53:40
+python: 3.14.2 | platform: android
+ffmpeg at /storage/emulated/0/Download/ffmpeg: yes
+keys: stashdb=set thepornDB=set
+settings: {"mode": "all", "preset": "{performers} - {title} ({date})", "slots": ["performers", "title", "studio", "quality", "none", "none", "none", "none"], "sep": " - ", "workers": 6, "recursive": true, "dry_run": false, "log_mask": true}
+file names masked: yes
+---- events ----
+01:21:53 === scan started ===
+01:21:53 folder=#210c3c1c mode=all flags={'stash_on': True, 'hash_on': True, 'use_meta': True, 'use_tpdb': True, 'use_text': True} template={performers} - {title} ({date}) workers=6 recursive=True dry_run=False
+01:21:53 scan: 6 video(s) found; recursive=True workers=6 hash=True metadata=True tpdb=True text=True
+01:21:54 oshash: 6/6 hashed (0.5s)
+01:21:55 StashDB oshash: 0/6 found (1.5s)
+01:21:55 phash needed for 6 file(s)
+01:22:11 after phash: 0 scene(s) found, 6 hashed, 0 error(s) (17.4s)
+01:22:12 ThePornDB hash OSHASH aa53c93b117f4da7 -> HTTP 200, 0 item(s)
+01:22:12 ThePornDB hash PHASH def7e19a928628a4 -> HTTP 200, 0 item(s)
+01:22:14 ThePornDB hash OSHASH f07d389d089066f5 -> HTTP 200, 0 item(s)
+01:22:15 ThePornDB hash PHASH f213b7d27380e515 -> HTTP 200, 0 item(s)
+01:22:17 ThePornDB hash OSHASH c77b918feef0b6af -> HTTP 200, 0 item(s)
+01:22:19 ThePornDB hash PHASH f318ff3b119c4780 -> HTTP 200, 0 item(s)
+01:22:20 ThePornDB hash OSHASH 714a3d3ff24edb6b -> HTTP 200, 0 item(s)
+01:22:21 ThePornDB hash PHASH aa4abb1d30bd91e2 -> HTTP 200, 0 item(s)
+01:22:22 ThePornDB hash OSHASH d58d4273bc5b7cab -> HTTP 200, 0 item(s)
+01:22:23 ThePornDB hash PHASH cf0b47cb4d719e04 -> HTTP 200, 0 item(s)
+01:22:25 ThePornDB hash OSHASH 2a1c161ce3ac5c69 -> HTTP 200, 0 item(s)
+01:22:27 ThePornDB hash PHASH 855696dcdb23a1c3 -> HTTP 200, 0 item(s)
+01:22:27 ThePornDB hash: 0 found
+01:22:29 ThePornDB text 'Xander Corvus Angela White Clingier Than The Dress' -> HTTP 200, 1 item(s)
+01:22:30 ThePornDB text (short) 'Xander Corvus Angela White Clingier' -> HTTP 200, 1 item(s)
+01:22:32 ThePornDB text (short) 'The Dress Reality Kings' -> HTTP 200, 1 item(s)
+01:22:32 ThePornDB text rejected: best score 0.43 (min 0.45) title='Clingier Than The Dress' dur_file=640.66 dur_scene=2713
+01:22:34 ThePornDB text 'ANGELA WHITE Hard Anal Sex' -> HTTP 200, 6 item(s)
+01:22:34 ThePornDB text rejected: best score 0.13 (min 0.45) title='Halloween Angel Came Down From Heaven To Try Hard Sex And Cu' dur_file=747.18 dur_scene=1433
+01:22:35 ThePornDB text 'Angela White Dp compilation Jules Jordan Markus Du' -> HTTP 200, 0 item(s)
+01:22:36 ThePornDB text (short) 'Angela White Dp compilation Jules' -> HTTP 200, 0 item(s)
+01:22:38 ThePornDB text (short) 'Markus Dupree Prince Yahshua' -> HTTP 200, 7 item(s)
+01:22:38 ThePornDB text: Angela White Dp (compilation) (Jules Jordan, Markus Dupree,  -> score 0.62
+01:22:39 ThePornDB text 'Big Tits at Work My Slutty Secretary scene starrin' -> HTTP 200, 0 item(s)
+01:22:42 ThePornDB text (short) 'Big Tits at Work My' -> HTTP 200, 20 item(s)
+01:22:44 ThePornDB text (short) 'White and Markus Dupree' -> HTTP 200, 20 item(s)
+01:22:44 ThePornDB text: Big Tits at Work - My Slutty Secretary scene starring Angela -> score 0.58
+01:22:45 ThePornDB text 'Brazzers Angela White Real Wife Stories' -> HTTP 200, 7 item(s)
+01:22:48 ThePornDB text (short) 'Brazzers Angela White Real Wife' -> HTTP 200, 7 item(s)
+01:22:48 ThePornDB text rejected: best score 0.31 (min 0.45) title='Shower Before Sex' dur_file=455.46 dur_scene=2553
+01:22:49 ThePornDB text 'EroticaX Angela White Passionate Tit Fuck BJ Big D' -> HTTP 200, 0 item(s)
+01:22:51 ThePornDB text (short) 'EroticaX Angela White Passionate Tit' -> HTTP 200, 0 item(s)
+01:22:52 ThePornDB text (short) 'BJ Big Dick Fuck' -> HTTP 200, 13 item(s)
+01:22:52 ThePornDB text rejected: best score 0.40 (min 0.45) title='10 Years Sucking His Big Dick - BJ Comp' dur_file=600.66 dur_scene=847
+01:22:53 ThePornDB text: 2 found of 6, 0 error(s)
+01:22:53 ThePornDB total: 2 found
+01:22:59 text search: 0 found, 0 error(s)
+01:22:59 file: #cf3710e9.mp4 | oshash=aa53c93b117f4da7 phash=def7e19a928628a4 | not found | -
+01:22:59 file: #938125fc.mp4 | oshash=f07d389d089066f5 phash=f213b7d27380e515 | not found | -
+01:22:59 file: #cff488d9.mp4 | oshash=c77b918feef0b6af phash=f318ff3b119c4780 | ThePornDB | #227baee3.mp4
+01:22:59 file: #c505ba30.mp4 | oshash=714a3d3ff24edb6b phash=aa4abb1d30bd91e2 | ThePornDB | #93924433.mp4
+01:22:59 file: #6be9b294.mp4 | oshash=d58d4273bc5b7cab phash=cf0b47cb4d719e04 | not found | -
+01:22:59 file: #0a11b4d4.mp4 | oshash=2a1c161ce3ac5c69 phash=855696dcdb23a1c3 | not found | -
+01:22:59 scan done in 65.7s: 6 video(s), 2 named, 4 not named
