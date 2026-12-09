@@ -1,7 +1,8 @@
-"""Lab: Video namer. Folder of videos -> Stash-style perceptual hash (5x5 sprite, DCT phash) -> StashDB
+"""Lab: Video namer. Folder of videos -> oshash first (fast: size + first/last 64KB, like Stash) -> StashDB; only files
+not found by oshash get the Stash-style perceptual hash (5x5 sprite, DCT phash) and a second StashDB
 lookup -> list "old name -> new name" that you confirm. Optional second source: the title inside the file
 metadata (shown in its own section at the end of Review, default Skip).
-Also: optional subfolders, duplicate detection (same phash), Move not-found / Move duplicates buttons, Undo.
+Also: optional subfolders, duplicate detection (same oshash or near phash), Move not-found / Move duplicates buttons, Undo.
 Confirmed files are renamed AND moved into a "rename" sub-folder of the scanned folder. After Apply, files that
 are not found are moved to "not-found" automatically (errors stay, duplicates only move with their button).
 Custom preset: pick up to 5 parts (studio, date, year, title, performers) in any order + a separator.
@@ -12,6 +13,7 @@ import math
 import os
 import re
 import shutil
+import struct
 import subprocess
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -50,7 +52,7 @@ _S = {"items": [], "rows": [], "runner": None}
 # ---------------------------------------------------------------- UI
 def build(host, change_key=False):
     host.title("Video namer")
-    host.text("Reads every video in a folder, makes a Stash-style phash, asks StashDB and shows old -> new "
+    host.text("Reads every video in a folder, makes a fast oshash (phash only if not found), asks StashDB and shows old -> new "
               "names. Nothing is renamed until you confirm; confirmed files are moved to a '%s' sub-folder. "
               "Not found files go to '%s' after Apply." % (OUT_DIR, NF_DIR))
     saved_key = (host.store.get("stash_key", "") or "").strip()
@@ -367,66 +369,128 @@ def _say(host, msg):
 
 # ---------------------------------------------------------------- scan
 def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_meta=True):
-    runner = _ffmpeg()
     files = _list_videos(folder, recursive)
     if not files:
         raise RuntimeError("no videos in the folder")
     cache = host.store.get("phash_cache", {}) or {}
-    base = os.path.join(os.path.dirname(runner[-1]), "frames")
-    os.makedirs(base, exist_ok=True)
+    ocache = host.store.get("oshash_cache", {}) or {}
     lock = threading.Lock()
-    prog = [0]
     total = len(files)
 
-    def one(arg):
-        idx, fp = arg
-        h, meta, err = None, {}, None
-        tmp = os.path.join(base, "w%d" % idx)
+    def ckey(fp):
+        return "%s|%d|%d" % (fp, os.path.getsize(fp), int(os.path.getmtime(fp)))
+
+    # step 1: oshash (reads ~128KB per file) -> StashDB
+    prog = [0]
+
+    def fast(fp):
+        o, ck = None, None
         try:
-            dur, meta = _probe(runner, fp)
-            ck = "%s|%d|%d" % (fp, os.path.getsize(fp), int(os.path.getmtime(fp)))
+            ck = ckey(fp)
             with lock:
-                h = cache.get(ck)
-            if not h:
-                os.makedirs(tmp, exist_ok=True)
-                h = _phash(runner, fp, tmp, dur)
-                with lock:
-                    cache[ck] = h
-        except Exception as e:
-            err = str(e)[:100]
-        finally:
-            shutil.rmtree(tmp, ignore_errors=True)
+                o = ocache.get(ck)
+            if not o:
+                o = _oshash(fp)
+                if o:
+                    with lock:
+                        ocache[ck] = o
+        except Exception:
+            o = None
         with lock:
             prog[0] += 1
             n = prog[0]
-        _say(host, "Hashing %d/%d" % (n, total))
-        return fp, h, meta, err
+        _say(host, "Fingerprinting %d/%d" % (n, total))
+        return fp, o, ck
 
-    hashes, metas, errors = {}, {}, {}
-    with ThreadPoolExecutor(max_workers=max(1, min(int(workers or 1), MAX_WORKERS))) as ex:
-        for fp, h, meta, err in ex.map(one, list(enumerate(files))):
-            metas[fp] = (meta or {}) if use_meta else {}
-            if h:
-                hashes[fp] = h
-            if err:
-                errors[fp] = err
+    oshashes, cks = {}, {}
+    with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
+        for fp, o, ck in ex.map(fast, files):
+            if o:
+                oshashes[fp] = o
+            if ck:
+                cks[fp] = ck
     try:
-        host.store.set("phash_cache", cache)
+        host.store.set("oshash_cache", ocache)
     except Exception:
         pass
 
     scenes = {}
-    hp = list(hashes.items())
-    for s in range(0, len(hp), 40):
-        _say(host, "Asking StashDB %d/%d" % (min(s + 40, len(hp)), len(hp)))
-        chunk = hp[s:s + 40]
-        res = _query(key, [h for _, h in chunk])
-        for (fp, _), found in zip(chunk, res):
-            if found:
-                scenes[fp] = found[0]
+    op = list(oshashes.items())
+    try:
+        for s in range(0, len(op), 40):
+            _say(host, "Asking StashDB (oshash) %d/%d" % (min(s + 40, len(op)), len(op)))
+            chunk = op[s:s + 40]
+            res = _query(key, [h for _, h in chunk], "OSHASH")
+            for (fp, _), found in zip(chunk, res):
+                if found:
+                    scenes[fp] = found[0]
+    except RuntimeError as e:
+        if "rejected the API key" in str(e):
+            raise
+        _say(host, "oshash lookup failed, using phash for all files")
+
+    # step 2: phash only for files StashDB did not know by oshash
+    todo = [fp for fp in files if fp not in scenes]
+    hashes, metas, errors = {}, {}, {}
+    if todo:
+        runner = _ffmpeg()
+        base = os.path.join(os.path.dirname(runner[-1]), "frames")
+        os.makedirs(base, exist_ok=True)
+        prog2 = [0]
+        total2 = len(todo)
+
+        def one(arg):
+            idx, fp = arg
+            h, meta, err = None, {}, None
+            tmp = os.path.join(base, "w%d" % idx)
+            try:
+                dur, meta = _probe(runner, fp)
+                ck = cks.get(fp) or ckey(fp)
+                with lock:
+                    h = cache.get(ck)
+                if not h:
+                    os.makedirs(tmp, exist_ok=True)
+                    h = _phash(runner, fp, tmp, dur)
+                    with lock:
+                        cache[ck] = h
+            except Exception as e:
+                err = str(e)[:100]
+            finally:
+                shutil.rmtree(tmp, ignore_errors=True)
+            with lock:
+                prog2[0] += 1
+                n = prog2[0]
+            _say(host, "Hashing (phash) %d/%d" % (n, total2))
+            return fp, h, meta, err
+
+        with ThreadPoolExecutor(max_workers=max(1, min(int(workers or 1), MAX_WORKERS))) as ex:
+            for fp, h, meta, err in ex.map(one, list(enumerate(todo))):
+                metas[fp] = (meta or {}) if use_meta else {}
+                if h:
+                    hashes[fp] = h
+                if err:
+                    errors[fp] = err
+        try:
+            host.store.set("phash_cache", cache)
+        except Exception:
+            pass
+
+        hp = list(hashes.items())
+        for s in range(0, len(hp), 40):
+            _say(host, "Asking StashDB (phash) %d/%d" % (min(s + 40, len(hp)), len(hp)))
+            chunk = hp[s:s + 40]
+            res = _query(key, [h for _, h in chunk])
+            for (fp, _), found in zip(chunk, res):
+                if found:
+                    scenes[fp] = found[0]
+
+    # phash already cached for oshash-found files helps duplicate detection (never computed just for it)
+    for fp in files:
+        if fp not in hashes and cks.get(fp) and cache.get(cks[fp]):
+            hashes[fp] = cache[cks[fp]]
 
     outdir = os.path.join(folder, OUT_DIR)
-    dups = _find_dups(hashes)
+    dups = _find_dups(hashes, oshashes)
     items, used = [], set()
     for fp in files:
         old = os.path.basename(fp)
@@ -472,26 +536,34 @@ def _list_videos(folder, recursive):
     return sorted(out)
 
 
-def _find_dups(hashes):
-    """{duplicate path: path to keep}. Same video = phash within DUP_DISTANCE bits; the biggest file is kept."""
+def _find_dups(hashes, oshashes=None):
+    """{duplicate path: path to keep}. Same video = same oshash (identical file) or phash within DUP_DISTANCE bits
+    (phash exists only for files that needed it or were cached); the biggest file is kept."""
+    oshashes = oshashes or {}
+
     def size(p):
         try:
             return os.path.getsize(p)
         except OSError:
             return 0
-    order = sorted(hashes.items(), key=lambda kv: (-size(kv[0]), kv[0]))
+    order = sorted(set(hashes) | set(oshashes), key=lambda p: (-size(p), p))
     keep, res = [], {}
-    for fp, h in order:
-        try:
-            v = int(h, 16)
-        except ValueError:
+    for fp in order:
+        o = oshashes.get(fp)
+        v = None
+        if fp in hashes:
+            try:
+                v = int(hashes[fp], 16)
+            except ValueError:
+                v = None
+        if not o and v is None:
             continue
-        for kfp, kv in keep:
-            if bin(v ^ kv).count("1") <= DUP_DISTANCE:
+        for kfp, ko, kv in keep:
+            if (o and o == ko) or (v is not None and kv is not None and bin(v ^ kv).count("1") <= DUP_DISTANCE):
                 res[fp] = kfp
                 break
         else:
-            keep.append((fp, v))
+            keep.append((fp, o, v))
     return res
 
 
@@ -574,12 +646,12 @@ def _meta_name(meta, old):
 
 
 # ---------------------------------------------------------------- StashDB
-def _query(key, hashes):
+def _query(key, hashes, algo="PHASH"):
     last = None
     for field in ("release_date", "date"):
         q = ("query($fp:[[FingerprintQueryInput!]!]!){findScenesBySceneFingerprints(fingerprints:$fp)"
              "{id title %s studio{name} performers{performer{name}}}}" % field)
-        body = {"query": q, "variables": {"fp": [[{"hash": h, "algorithm": "PHASH"}] for h in hashes]}}
+        body = {"query": q, "variables": {"fp": [[{"hash": h, "algorithm": algo}] for h in hashes]}}
         data = _post(key, body)
         if data.get("errors"):
             last = str(data["errors"][0].get("message"))[:150]
@@ -665,6 +737,24 @@ def _probe(runner, fp):
     m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err.decode("utf-8", "replace"))
     dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
     return dur, _parse_meta(out.decode("utf-8", "replace"))
+
+
+def _oshash(fp):
+    """Stash/OpenSubtitles hash: file size + 64-bit little-endian word sum of the first and last 64KB (mod 2^64)."""
+    size = os.path.getsize(fp)
+    chunk = 65536
+    if size < chunk * 2:
+        return None
+    with open(fp, "rb") as f:
+        head = f.read(chunk)
+        f.seek(-chunk, 2)
+        tail = f.read(chunk)
+    if len(head) != chunk or len(tail) != chunk:
+        return None
+    h = size
+    for buf in (head, tail):
+        h += sum(struct.unpack("<8192Q", buf))
+    return "%016x" % (h & 0xFFFFFFFFFFFFFFFF)
 
 
 def _phash(runner, fp, tmp, dur, n=25):
