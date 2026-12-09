@@ -912,7 +912,7 @@ public class BrowserHelper {
 
     static void applyPageTools(WebView v) {
         v.evaluateJavascript(NET_JS, null);
-        if (adBlock) v.evaluateJavascript(AD_JS, null);
+        if (adBlock) runAdJs(v);
         if (darkOn) v.evaluateJavascript(DARK_ON, null);
         if (desktop) v.evaluateJavascript(DESKTOP_JS, null);
         if (noVideos) v.evaluateJavascript(NOVIDEO_JS, null);
@@ -1351,6 +1351,56 @@ public class BrowserHelper {
       + "sweep();var n=0;var t=setInterval(function(){sweep();if(++n>40)clearInterval(t)},1500)"
       + "}catch(e){}})()";
 
+    // Extra ad hosts and page rules of ONE site (core/ad_rules.py): "site=host1,host2" per line. Only requests of
+    // the page's parts are stopped (never the page itself), and only while a page of that site is shown.
+    private static volatile String[][] extraRules = new String[0][];
+    private static volatile String extraAdJs = "";
+
+    public static void setExtraAds(String rules, String js) {
+        extraAdJs = js == null ? "" : js;
+        ArrayList<String[]> out = new ArrayList<String[]>();
+        if (rules != null) {
+            for (String line : rules.split("\n")) {
+                int eq = line.indexOf('=');
+                if (eq <= 0) continue;
+                String site = line.substring(0, eq).trim().toLowerCase();
+                String[] hs = line.substring(eq + 1).trim().toLowerCase().split(",");
+                String[] row = new String[hs.length + 1];
+                row[0] = site;
+                System.arraycopy(hs, 0, row, 1, hs.length);
+                out.add(row);
+            }
+        }
+        extraRules = out.toArray(new String[0][]);
+    }
+
+    private static boolean hostIs(String h, String d) {
+        return h.equals(d) || h.endsWith("." + d);
+    }
+
+    private static boolean isExtraAd(String host) {
+        if (host == null) return false;
+        host = host.toLowerCase();
+        String ph = "";
+        try { ph = Uri.parse(pageUrl).getHost(); } catch (Exception e) { }
+        if (ph == null) ph = "";
+        ph = ph.toLowerCase();
+        for (String[] row : extraRules) {
+            if (!(row[0].equals("*") || hostIs(ph, row[0]))) continue;
+            for (int i = 1; i < row.length; i++) {
+                String d = row[i].trim();
+                if (d.length() > 0 && hostIs(host, d)) return true;
+            }
+        }
+        return false;
+    }
+
+    private static void runAdJs(WebView v) {
+        v.evaluateJavascript(AD_JS, null);
+        String x = extraAdJs;
+        if (x.length() > 0) v.evaluateJavascript(x, null);
+    }
+
     private static boolean isAdHost(String host) {
         if (host == null) return false;
         host = host.toLowerCase();
@@ -1577,7 +1627,7 @@ public class BrowserHelper {
             canBack = v.canGoBack();
             v.evaluateJavascript(NET_JS, null);
             if (secureProfile) v.evaluateJavascript(RTC_OFF_JS, null);
-            if (adBlock) v.evaluateJavascript(AD_JS, null);
+            if (adBlock) runAdJs(v);
             if (darkOn) v.evaluateJavascript(DARK_ON, null);
         }
 
@@ -1619,7 +1669,7 @@ public class BrowserHelper {
                         return blockedResponse();
                     }
                 }
-                if (adBlock && !r.isForMainFrame() && isAdHost(r.getUrl().getHost())) {
+                if (adBlock && !r.isForMainFrame() && (isAdHost(r.getUrl().getHost()) || isExtraAd(r.getUrl().getHost()))) {
                     noteAd(r.getUrl().getHost());
                     return blockedResponse();
                 }
