@@ -1,14 +1,14 @@
 DLPSGame links log
-2026-12-09 05:30:36 UTC
+2026-12-09 06:59:35 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
-app_version=2.93 id=dlpsgame_links
+app_version=2.94 id=dlpsgame_links
 page: https://dlpsgame.com/arcade-archives-sunsetriders-ps4-pkg/
 
 --- steps ---
 GET https://dlpsgame.com/arcade-archives-sunsetriders-ps4-pkg/ -> HTTP 200, 105093 bytes
 game page: Arcade Archives SUNSETRIDERS, 1 group(s)
   cookie from export 2026-12-01_09-12-00: found, user agent from export
-GET https://downloadgameps3.net/archives/56032 -> HTTP 403, 5569 bytes (cookie)
+GET https://downloadgameps3.net/archives/56032 -> HTTP 403, 5693 bytes (cookie)
 
 --- result ---
 OK: 0 link(s) for Arcade Archives SUNSETRIDERS
