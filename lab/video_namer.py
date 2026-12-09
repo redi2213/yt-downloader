@@ -1,5 +1,6 @@
 """Lab: Video namer. Folder of videos -> Stash-style perceptual hash (5x5 sprite, DCT phash) -> StashDB
 lookup (+ title in the file metadata as a second source) -> list "old name -> new name" that you confirm.
+Also: optional subfolders, duplicate detection (same phash), Move not-found / Move duplicates buttons, Undo.
 Confirmed files are renamed AND moved into a "rename" sub-folder of the scanned folder, so you can see which
 ones were found. Not found = unchanged. All texts are English on purpose (Termux breaks Persian).
 Needs an arm64 static ffmpeg at Download/ffmpeg (run via linker64 from a private copy)."""
@@ -17,6 +18,10 @@ DEFAULT_TEMPLATE = "{performers} - {title} ({date})"
 STASH_URL = "https://stashdb.org/graphql"
 DEFAULT_FOLDER = "/storage/emulated/0/Download"
 OUT_DIR = "rename"
+NF_DIR = "not-found"
+DUP_DIR = "duplicates"
+SKIP_DIRS = (OUT_DIR, NF_DIR, DUP_DIR)
+DUP_DISTANCE = 2
 DEFAULT_WORKERS = 3
 PRESETS = [
     ("Performers - Title (Date)", "{performers} - {title} ({date})"),
@@ -66,6 +71,8 @@ def build(host, change_key=False):
     host.text("Speed (parallel videos; lower it if the phone gets hot):")
     wk = host.choice([("1", 1), ("2", 2), ("3", 3), ("4", 4)],
                      default=int(host.store.get("workers", DEFAULT_WORKERS) or DEFAULT_WORKERS))
+    host.text("Include subfolders:")
+    rec = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("recursive", False)))
     host.status()
 
     def _save_form():
@@ -73,6 +80,7 @@ def build(host, change_key=False):
         host.store.set("preset", preset.value)
         host.store.set("template", (tpl.text or "").strip() or DEFAULT_TEMPLATE)
         host.store.set("workers", wk.value)
+        host.store.set("recursive", bool(rec.value))
 
     def go():
         f = (folder.text or "").strip()
@@ -91,10 +99,11 @@ def build(host, change_key=False):
         _save_form()
         host.store.set("stash_key", k)
         n = int(wk.value)
+        recursive = bool(rec.value)
         host.set_status("Starting...")
 
         def work():
-            return _scan(host, f, k, t, n)
+            return _scan(host, f, k, t, n, recursive)
 
         def done(result, error):
             if error:
@@ -107,6 +116,9 @@ def build(host, change_key=False):
         host.background(work, done=done)
 
     host.button("Scan folder", go)
+    last = host.store.get("undo") or {}
+    if last.get("moves"):
+        host.button("Undo last batch (%d file(s))" % len(last["moves"]), lambda: _undo(host))
     host.back_button("Back")
 
 
@@ -143,44 +155,114 @@ def browse(host, path):
 def review(host):
     items = _S["items"]
     ok = [i for i in items if i.get("new")]
-    host.title("Review (%d found, %d not found)" % (len(ok), len(items) - len(ok)))
+    dups = [i for i in items if i.get("dup_of")]
+    host.title("Review (%d found, %d not found, %d duplicate)" % (len(ok), len(items) - len(ok), len(dups)))
     host.text("Choose Skip for any you do not want. Applied files are renamed and moved to the '%s' folder. "
-              "[metadata] names default to Skip: check them first. Not found files stay unchanged." % OUT_DIR)
+              "[metadata] names default to Skip: check them first. Not found files stay unchanged until you "
+              "press a Move button." % OUT_DIR)
     rows = []
     for it in items:
+        rel = it.get("rel") or it["old"]
+        dup = "\n[duplicate of %s]" % it["dup_of"] if it.get("dup_of") else ""
         if it.get("new"):
             tag = it.get("src") or ""
             same = "  (same name, will only be moved)" if it["new"] == it["old"] else ""
-            host.text("[%s] %s\n-> %s%s" % (tag, it["old"], it["new"], same))
+            host.text("[%s] %s\n-> %s%s%s" % (tag, rel, it["new"], same, dup))
             rows.append((it, host.choice(["Rename", "Skip"],
                                          default="Rename" if tag == "StashDB" else "Skip")))
         elif it.get("error"):
-            host.text("ERROR (unchanged): %s\n%s" % (it["old"], it["error"]))
+            host.text("ERROR (unchanged): %s\n%s%s" % (rel, it["error"], dup))
         else:
-            host.text("NOT FOUND (unchanged): %s" % it["old"])
+            host.text("NOT FOUND (unchanged): %s%s" % (rel, dup))
     _S["rows"] = rows
     host.status()
 
     def apply_all():
         todo = [it for it, ch in rows if ch.value == "Rename" and it.get("new")]
-        done_n, errs = 0, []
+        moves, errs = [], []
         for it in todo:
             try:
+                src = it["path"]
                 dst = _rename(it)
+                moves.append([src, dst])
                 it["old"] = os.path.basename(dst)
+                it["rel"] = it["old"]
                 it["new"] = None
-                done_n += 1
             except Exception as e:
                 errs.append("%s: %s" % (it["old"], str(e)[:80]))
-        host.set_status("Moved %d to '%s', failed %d%s" % (done_n, OUT_DIR, len(errs),
+        _log_batch(host, moves)
+        host.set_status("Moved %d to '%s', failed %d%s" % (len(moves), OUT_DIR, len(errs),
                                                             (" | " + errs[0]) if errs else ""))
+
+    def move_group(pick, folder_name):
+        moves, errs = [], []
+        for it in items:
+            if not pick(it) or it.get("moved") or not os.path.exists(it["path"]):
+                continue
+            try:
+                src = it["path"]
+                dst = _move_unique(it, folder_name)
+                moves.append([src, dst])
+            except Exception as e:
+                errs.append(str(e)[:80])
+        _log_batch(host, moves)
+        host.set_status("Moved %d to '%s', failed %d%s" % (len(moves), folder_name, len(errs),
+                                                            (" | " + errs[0]) if errs else ""))
+
+    def move_nf():
+        move_group(lambda it: not it.get("new") and not it.get("error"), NF_DIR)
+
+    def move_dups():
+        move_group(lambda it: bool(it.get("dup_of")), DUP_DIR)
 
     def copy_list():
         host.copy("\n".join("%s -> %s" % (i["old"], i["new"]) for i in ok) or "(empty)")
         host.set_status("Copied the list")
 
     host.row([("Apply selected", apply_all), ("Copy list", copy_list)])
+    host.row([("Move not-found", move_nf), ("Move duplicates", move_dups)])
+    host.button("Undo last batch", lambda: _undo(host))
     host.back_button("Back")
+
+
+def _log_batch(host, moves):
+    """Remember the last batch of moves so Undo can put the files back."""
+    if not moves:
+        return
+    try:
+        host.store.set("undo", {"moves": moves})
+    except Exception:
+        pass
+
+
+def _undo(host):
+    last = host.store.get("undo") or {}
+    moves = last.get("moves") or []
+    if not moves:
+        host.set_status("Nothing to undo")
+        return
+    back, errs = 0, []
+    for src, dst in reversed(moves):
+        try:
+            if not os.path.exists(dst):
+                raise RuntimeError("moved file is gone")
+            if os.path.exists(src):
+                raise RuntimeError("original name is taken")
+            os.makedirs(os.path.dirname(src), exist_ok=True)
+            shutil.move(dst, src)
+            back += 1
+        except Exception as e:
+            errs.append("%s: %s" % (os.path.basename(dst), str(e)[:60]))
+    try:
+        host.store.delete("undo")
+    except Exception:
+        pass
+    for it in _S["items"]:
+        for src, dst in moves:
+            if it.get("path") == dst:
+                it["path"] = src
+                it["moved"] = False
+    host.set_status("Restored %d, failed %d%s" % (back, len(errs), (" | " + errs[0]) if errs else ""))
 
 
 def _fill(widget, value):
@@ -202,10 +284,9 @@ def _say(host, msg):
 
 
 # ---------------------------------------------------------------- scan
-def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS):
+def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False):
     runner = _ffmpeg()
-    files = sorted(os.path.join(folder, n) for n in os.listdir(folder)
-                   if n.lower().endswith(EXTS) and os.path.isfile(os.path.join(folder, n)))
+    files = _list_videos(folder, recursive)
     if not files:
         raise RuntimeError("no videos in the folder")
     cache = host.store.get("phash_cache", {}) or {}
@@ -263,10 +344,13 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS):
                 scenes[fp] = found[0]
 
     outdir = os.path.join(folder, OUT_DIR)
+    dups = _find_dups(hashes)
     items, used = [], set()
     for fp in files:
         old = os.path.basename(fp)
-        it = {"path": fp, "old": old, "new": None}
+        it = {"path": fp, "root": folder, "rel": os.path.relpath(fp, folder), "old": old, "new": None}
+        if fp in dups:
+            it["dup_of"] = os.path.relpath(dups[fp], folder)
         stem_base, src = None, None
         if fp in scenes:
             stem_base = _name(tpl, scenes[fp])
@@ -277,7 +361,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS):
         if stem_base:
             ext = os.path.splitext(old)[1]
             new, n = stem_base + ext, 2
-            while _clash(new, old, folder, outdir, used):
+            while _clash(new, old, os.path.dirname(fp), outdir, used):
                 new = "%s (%d)%s" % (stem_base, n, ext)
                 n += 1
             used.add(new)
@@ -288,20 +372,78 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS):
     return items
 
 
-def _clash(new, old, folder, outdir, used):
+def _list_videos(folder, recursive):
+    out = []
+    if not recursive:
+        for n in os.listdir(folder):
+            p = os.path.join(folder, n)
+            if n.lower().endswith(EXTS) and os.path.isfile(p):
+                out.append(p)
+        return sorted(out)
+    for dp, dns, fns in os.walk(folder):
+        if os.path.abspath(dp) == os.path.abspath(folder):
+            dns[:] = [d for d in dns if d not in SKIP_DIRS]
+        dns[:] = [d for d in dns if not d.startswith(".")]
+        for n in fns:
+            if n.lower().endswith(EXTS):
+                out.append(os.path.join(dp, n))
+    return sorted(out)
+
+
+def _find_dups(hashes):
+    """{duplicate path: path to keep}. Same video = phash within DUP_DISTANCE bits; the biggest file is kept."""
+    def size(p):
+        try:
+            return os.path.getsize(p)
+        except OSError:
+            return 0
+    order = sorted(hashes.items(), key=lambda kv: (-size(kv[0]), kv[0]))
+    keep, res = [], {}
+    for fp, h in order:
+        try:
+            v = int(h, 16)
+        except ValueError:
+            continue
+        for kfp, kv in keep:
+            if bin(v ^ kv).count("1") <= DUP_DISTANCE:
+                res[fp] = kfp
+                break
+        else:
+            keep.append((fp, v))
+    return res
+
+
+def _clash(new, old, dirpath, outdir, used):
     if new in used or os.path.exists(os.path.join(outdir, new)):
         return True
-    return new != old and os.path.exists(os.path.join(folder, new))
+    return new != old and os.path.exists(os.path.join(dirpath, new))
 
 
 def _rename(it):
-    outdir = os.path.join(os.path.dirname(it["path"]), OUT_DIR)
+    outdir = os.path.join(it.get("root") or os.path.dirname(it["path"]), OUT_DIR)
     os.makedirs(outdir, exist_ok=True)
     dst = os.path.join(outdir, it["new"])
     if os.path.exists(dst):
         raise RuntimeError("target exists")
     shutil.move(it["path"], dst)
     it["path"] = dst
+    it["moved"] = True
+    return dst
+
+
+def _move_unique(it, folder_name):
+    """Move a file into <root>/<folder_name>, adding (2), (3)... when the name is taken."""
+    outdir = os.path.join(it.get("root") or os.path.dirname(it["path"]), folder_name)
+    os.makedirs(outdir, exist_ok=True)
+    name = os.path.basename(it["path"])
+    stem, ext = os.path.splitext(name)
+    dst, n = os.path.join(outdir, name), 2
+    while os.path.exists(dst):
+        dst = os.path.join(outdir, "%s (%d)%s" % (stem, n, ext))
+        n += 1
+    shutil.move(it["path"], dst)
+    it["path"] = dst
+    it["moved"] = True
     return dst
 
 
