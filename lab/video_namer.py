@@ -66,30 +66,28 @@ SEPARATORS = [("Space - Space ( - )", " - "), ("Space", " "), ("Underscore (_)",
               ("Dash (-)", "-"), ("Comma + space (, )", ", ")]
 DEFAULT_SEP = " - "
 MODES = [
-    ("Auto: hash, then file tags (default)", "auto"),
+    ("Auto: StashDB hash, then file tags (default)", "auto"),
     ("StashDB hash only (fast, safest)", "hash"),
-    ("StashDB + ThePornDB hash", "hash_tpdb"),
+    ("ThePornDB only (hash)", "tpdb"),
+    ("StashDB + ThePornDB (hash)", "hash_tpdb"),
     ("File name search only (no hashing)", "name"),
     ("Everything (slowest)", "all"),
-    ("Custom (use the switches below)", "custom"),
 ]
 DEFAULT_MODE = "auto"
 MODE_HELP = ("Auto: StashDB by hash, then the title tag inside the file.\n"
-             "Hash only: StashDB by hash, nothing else.\n"
-             "Hash + ThePornDB: also asks ThePornDB for files StashDB missed (needs its key).\n"
+             "StashDB only: StashDB by hash, nothing else.\n"
+             "ThePornDB only: ThePornDB by hash; StashDB is not asked (needs only the ThePornDB key).\n"
+             "StashDB + ThePornDB: ThePornDB also gets the files StashDB missed.\n"
              "File name only: no hashing and no ffmpeg; searches StashDB by the cleaned file name (less certain).\n"
              "Everything: hash, ThePornDB, file tags, then name search.")
-_S = {"items": [], "rows": [], "runner": None, "dry": False, "stats": {}}
-
-
 DEFAULT_VALUES = {"mode": DEFAULT_MODE, "preset": PRESETS[0][1], "slots": DEFAULT_SLOTS, "sep": DEFAULT_SEP,
-                  "workers": DEFAULT_WORKERS, "recursive": False, "use_meta": True, "use_tpdb": False,
-                  "use_text": False, "dry_run": False, "log_mask": False}
-PROFILE_KEYS = ("mode", "preset", "slots", "sep", "workers", "recursive", "use_meta", "use_tpdb", "use_text")
+                  "workers": DEFAULT_WORKERS, "recursive": False, "dry_run": False, "log_mask": False}
+PROFILE_KEYS = ("mode", "preset", "slots", "sep", "workers", "recursive")
 BUILTIN_PROFILES = {
     "Fast (hash only)": {"mode": "hash", "workers": 4},
     "Thorough (everything)": {"mode": "all", "workers": 3},
     "Names only (no hashing)": {"mode": "name"},
+    "ThePornDB only": {"mode": "tpdb"},
 }
 LOG_MAX = 4000
 LOG_BYTES = 400000
@@ -182,20 +180,20 @@ def _save_log(host):
 
 
 def _mode_flags(host, mode):
-    """Scan mode -> which sources run. Custom reads the saved switches."""
+    """Scan mode -> which sources run."""
+    def f(stash=True, hash_on=True, meta=False, tpdb=False, text=False):
+        return {"stash_on": stash, "hash_on": hash_on, "use_meta": meta, "use_tpdb": tpdb, "use_text": text}
     if mode == "hash":
-        return {"hash_on": True, "use_meta": False, "use_tpdb": False, "use_text": False}
+        return f()
+    if mode == "tpdb":
+        return f(stash=False, tpdb=True)
     if mode == "hash_tpdb":
-        return {"hash_on": True, "use_meta": False, "use_tpdb": True, "use_text": False}
+        return f(tpdb=True)
     if mode == "name":
-        return {"hash_on": False, "use_meta": False, "use_tpdb": False, "use_text": True}
+        return f(hash_on=False, text=True)
     if mode == "all":
-        return {"hash_on": True, "use_meta": True, "use_tpdb": True, "use_text": True}
-    if mode == "custom":
-        return {"hash_on": True, "use_meta": bool(host.store.get("use_meta", True)),
-                "use_tpdb": bool(host.store.get("use_tpdb", False)),
-                "use_text": bool(host.store.get("use_text", False))}
-    return {"hash_on": True, "use_meta": True, "use_tpdb": False, "use_text": False}
+        return f(meta=True, tpdb=True, text=True)
+    return f(meta=True)
 
 
 def _label(options, value, default=""):
@@ -266,12 +264,12 @@ def build(host):
             host.set_status("Folder not found")
             return
         k = (host.store.get("stash_key", "") or "").strip()
-        if not k:
+        fl = _mode_flags(host, host.store.get("mode", DEFAULT_MODE))
+        if not k and (fl["stash_on"] or fl["use_text"]):
             host.set_status("Set the StashDB API key in Settings")
             open_settings()
             return
         mode = host.store.get("mode", DEFAULT_MODE)
-        fl = _mode_flags(host, mode)
         tk = (host.store.get("tpdb_key", "") or "").strip()
         if fl["use_tpdb"] and not tk:
             host.set_status("Set the ThePornDB API key in Settings")
@@ -295,7 +293,7 @@ def build(host):
 
         def work():
             return _scan(host, f, k, t, n, recursive, fl["use_meta"], fl["use_text"],
-                         tk if fl["use_tpdb"] else None, fl["hash_on"])
+                         tk if fl["use_tpdb"] else None, fl["hash_on"], fl["stash_on"])
 
         def done(result, error):
             if error:
@@ -362,17 +360,9 @@ def settings(host, change_key=False, change_tpdb=False):
     host.text("Include subfolders:")
     rec = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("recursive", False)))
 
-    host.text("Custom mode switches (used only when Scan mode is Custom):")
-    host.text("File metadata (title tag) as a second source:")
-    meta_opt = host.choice([("Yes", True), ("No", False)], default=bool(host.store.get("use_meta", True)))
-    host.text("ThePornDB for files StashDB did not find:")
-    tpdb_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("use_tpdb", False)))
-    host.text("Text search by file name for the rest (more requests, less certain):")
-    text_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("use_text", False)))
-
-    host.text("Dry run (report only: Apply and Move buttons change nothing, they just tell what they would do):")
+    host.text("Options:\nDry run (Apply and Move buttons change nothing, they only report):")
     dry_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("dry_run", False)))
-    host.text("Mask file names in the saved log (short hash instead of the name; the repo may be public):")
+    host.text("Mask file names in the saved log (short hash; the repo may be public):")
     mask_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("log_mask", False)))
 
     host.text("API keys:")
@@ -389,7 +379,7 @@ def settings(host, change_key=False, change_tpdb=False):
         host.text("ThePornDB API key: saved (****%s)" % saved_tpdb[-4:])
         host.button("Change ThePornDB key", lambda: (_save_form(), host.replace(settings, change_key, True)))
     else:
-        tkey = host.input("ThePornDB API key (only needed for ThePornDB modes)")
+        tkey = host.input("ThePornDB API key (for ThePornDB modes)")
 
     def _save_keys():
         if key is not None and (key.text or "").strip():
@@ -404,9 +394,6 @@ def settings(host, change_key=False, change_tpdb=False):
         host.store.set("sep", sep.value)
         host.store.set("workers", wk.value)
         host.store.set("recursive", bool(rec.value))
-        host.store.set("use_meta", bool(meta_opt.value))
-        host.store.set("use_tpdb", bool(tpdb_opt.value))
-        host.store.set("use_text", bool(text_opt.value))
         host.store.set("dry_run", bool(dry_opt.value))
         host.store.set("log_mask", bool(mask_opt.value))
         _save_keys()
@@ -726,7 +713,7 @@ def _say(host, msg):
 
 
 # ---------------------------------------------------------------- scan
-def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_meta=True, use_text=False, tpdb_key=None, hash_on=True):
+def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_meta=True, use_text=False, tpdb_key=None, hash_on=True, stash_on=True):
     files = _list_videos(folder, recursive)
     if not files:
         raise RuntimeError("no videos in the folder")
@@ -777,7 +764,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
 
     _log("oshash: %d/%d hashed (%.1fs)" % (len(oshashes), total, time.time() - t_start))
     scenes = {}
-    op = list(oshashes.items())
+    op = list(oshashes.items()) if stash_on else []
     try:
         for s in range(0, len(op), 40):
             _say(host, "Asking StashDB (oshash) %d/%d" % (min(s + 40, len(op)), len(op)))
@@ -867,7 +854,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
         except Exception:
             pass
 
-        hp = list(hashes.items())
+        hp = list(hashes.items()) if stash_on else []
         for s in range(0, len(hp), 40):
             _say(host, "Asking StashDB (phash) %d/%d" % (min(s + 40, len(hp)), len(hp)))
             chunk = hp[s:s + 40]
