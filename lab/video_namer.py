@@ -1459,10 +1459,19 @@ def _phash(runner, fp, tmp, dur, n=25):
                         _log("phash: decoder option %s works for %s" % (" ".join(v), os.path.basename(fp)))
                 break
             if _er:
-                last_err = ("[%s] " % (" ".join(v) or "default")) + _er.decode("utf-8", "replace").strip()[-200:]
+                _et = _er.decode("utf-8", "replace").replace(fp, "<file>").strip()
+                last_err = ("[%s] " % (" ".join(v) or "default")) + _et[-200:]
+                if i == 0:
+                    _log("phash frame0 [%s]: %s" % (" ".join(v) or "default", " / ".join(_et.splitlines()[-3:])[:300]))
         got += os.path.exists(out)
         if i == 0 and got == 0:
             break
+    if got == 0:
+        try:
+            _r, _o, _e = _run(runner + ["-hide_banner", "-decoders"], 30)
+            _log("ffmpeg av1 decoders: " + " | ".join(x.strip() for x in _o.decode("utf-8", "replace").splitlines() if "av1" in x.lower()))
+        except Exception as _ex:
+            _log("decoder list failed: %s" % _ex)
     if got < n:
         raise RuntimeError("only %d/%d frames%s" % (got, n, (" | ffmpeg: " + last_err.replace("\n", " ")) if last_err else ""))
     rc, raw, err = _run(runner + ["-v", "error", "-start_number", "0", "-i", os.path.join(tmp, "f%02d.png"),
