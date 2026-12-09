@@ -351,8 +351,8 @@ def _export_cookie(domain, log):
 def _fetch(url, log, cache):
     """GET a page. A Cloudflare challenge is retried once with the cookie from your newest export."""
     host = _host(url)
-    if _is_intermediate(url) and WH.get(url):
-        log.append("  middle page read from the phone's browser view (%d bytes)" % len(WH[url]))
+    if WH.get(url):
+        log.append("  page read from the phone's browser view (%d bytes)" % len(WH[url]))
         return WH[url]
     hdr = {"User-Agent": UA, "Accept": "text/html,application/xhtml+xml,*/*;q=0.8", "Accept-Language": "en-US,en;q=0.9"}
     use_cookie = _is_intermediate(url)
@@ -536,7 +536,7 @@ def run(host, page, retried=False):
     def done(data, err):
         if err or not data:
             host.replace(show_error, "Plugin crashed: %s" % err, "\n".join(log), "not saved")
-        elif data.get("cf") and PythonJavaClass is not None and CF.get("tries", 0) < 2:
+        elif data.get("cf") and PythonJavaClass is not None and CF.get("tries", 0) < 3:
             host.replace(cf_screen, page, data["cf"][0], data["cf"][1])
         elif data["error"]:
             host.replace(show_error, data["error"], data["report"], data["saved"])
@@ -826,7 +826,7 @@ def cf_screen(host, page, cf_host, cf_url):
         title = ctx.title.lower()
         if not st["grab"]:
             ck, _ua = ctx.cookie(cf_url)
-            if el > 3 and "cf_clearance=" in ck and title and "just a moment" not in title:
+            if el > 3 and title and "just a moment" not in title and ("cf_clearance=" in ck or el > 8):
                 st["grab"] = st["poll"] = now
                 ctx.say("Check passed. Reading the page...")
             elif el > 90:
@@ -849,7 +849,7 @@ def cf_screen(host, page, cf_host, cf_url):
             waited = now2 - st["grab"]
             ttl = ctx.title.lower() or _bt_title(html)
             ok = len(html) > 500 and "just a moment" not in ttl
-            rows = parse_middle(expand(html))[0] if ok else []
+            rows = (parse_middle(expand(html))[0] if _is_intermediate(cf_url) else parse_game(expand(html))) if ok else []
             at = urlparse(ctx.url).path.rstrip("/")
             want = urlparse(cf_url).path.rstrip("/")
             if ok and not rows and want and at != want and st["reload"] < 2 and waited >= 6:
