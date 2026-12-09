@@ -128,6 +128,61 @@ def _fmt_secs(sec):
     return "%dm %02ds" % (sec // 60, sec % 60)
 
 
+def _fmt_len(sec):
+    try:
+        sec = int(round(float(sec)))
+    except Exception:
+        return "?"
+    h, r = divmod(sec, 3600)
+    m, sc = divmod(r, 60)
+    return "%d:%02d:%02d" % (h, m, sc) if h else "%d:%02d" % (m, sc)
+
+
+def _dur_diff(dur_file, dur_scene):
+    """(file - scene) / scene, or None when a length is unknown. Negative = the file is shorter than the scene."""
+    try:
+        a, b = float(dur_file), float(dur_scene)
+        if a > 0 and b > 0:
+            return (a - b) / b
+    except Exception:
+        pass
+    return None
+
+
+def _verdict(how, score, diff):
+    """Excellent / Good / Close / Weak for a found file. Hash matches are Excellent; for name matches the title score
+    and the length difference decide. A very different length (clip or part) caps a name match at Close."""
+    if how == "hash":
+        return "Excellent"
+    d = abs(diff) if diff is not None else None
+    s = score or 0.0
+    if s >= 0.7 and (d is None or d <= 0.1):
+        v = "Excellent"
+    elif s >= 0.7 or (d is not None and d <= 0.1 and s >= 0.55):
+        v = "Good"
+    elif s >= 0.55:
+        v = "Close"
+    else:
+        v = "Weak"
+    if d is not None and d > 0.3 and v in ("Excellent", "Good"):
+        v = "Close"
+    return v
+
+
+def _match_info(how, score, dur_file, dur_scene):
+    parts = []
+    if score is not None:
+        parts.append("match %d%%" % int(round(score * 100)))
+    elif how == "hash":
+        parts.append("hash match")
+    diff = _dur_diff(dur_file, dur_scene)
+    if diff is not None:
+        parts.append("file %s | scene %s (%+d%%)" % (_fmt_len(dur_file), _fmt_len(dur_scene), int(round(diff * 100))))
+    elif dur_scene:
+        parts.append("scene %s" % _fmt_len(dur_scene))
+    return " | ".join(parts)
+
+
 def _all_profiles(host):
     d = dict(BUILTIN_PROFILES)
     d.update(host.store.get("profiles", {}) or {})
@@ -528,15 +583,17 @@ def review(host):
         dup = "\n[duplicate of %s]" % it["dup_of"] if it.get("dup_of") else ""
         if it.get("new"):
             tag = it.get("src") or ""
+            if it.get("verdict"):
+                tag += " - " + it["verdict"].upper()
             same = "  (same name, will only be moved)" if it["new"] == it["old"] else ""
-            match = "  (match %d%%)" % int(round(it["score"] * 100)) if it.get("score") is not None else ""
+            match = "\n   %s" % it["info"] if it.get("info") else ""
             host.text("[%s] %s\n-> %s%s%s%s" % (tag, rel, it["new"], match, same, dup))
-            rows.append((it, host.choice(["Rename", "Skip"],
-                                         default="Rename" if tag == "StashDB" else "Skip")))
+            good = it.get("src") == "StashDB" or it.get("verdict") in ("Excellent", "Good")
+            rows.append((it, host.choice(["Rename", "Skip"], default="Rename" if good else "Skip")))
         elif it.get("error"):
             host.text("ERROR (unchanged): %s\n%s%s" % (rel, it["error"], dup))
         else:
-            host.text("NOT FOUND: %s%s" % (rel, dup))
+            host.text("NOT FOUND: %s%s%s" % (rel, ("\n   " + it["closest"]) if it.get("closest") else "", dup))
 
     for it in stash:
         show_row(it)
@@ -544,7 +601,8 @@ def review(host):
         show_row(it)
     if tpdbs:
         host.text("---- ThePornDB suggestions (not in StashDB) ----\n"
-                  "Second source, found by file hash. Default Skip: check them first. "
+                  "Second source (file hash or name). Each shows a verdict: EXCELLENT / GOOD default Rename, "
+                  "CLOSE / WEAK default Skip (check match %, and file vs scene length). "
                   "A ThePornDB file left on Skip counts as not found.")
         for it in tpdbs:
             show_row(it)
@@ -556,7 +614,7 @@ def review(host):
             show_row(it)
     if texts:
         host.text("---- Text search suggestions (guessed from the file name) ----\n"
-                  "Least certain source: check each one. Default Skip. "
+                  "Least certain source: check each verdict (EXCELLENT / GOOD default Rename, others Skip). "
                   "A text-search file left on Skip counts as not found.")
         for it in texts:
             show_row(it)
@@ -871,88 +929,109 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
 
     _log("after phash: %d scene(s) found, %d hashed, %d error(s) (%.1fs)"
          % (len(scenes), len(hashes), len(errors), time.time() - t_start))
-    # optional second source: ThePornDB (hash lookup), only for files StashDB did not know
-    tpdb = {}
-    if tpdb_key:
-        tcand = [fp for fp in files if fp not in scenes and (hashes.get(fp) or oshashes.get(fp))]
-        tfails = 0
-        for i, fp in enumerate(tcand):
-            _say(host, "Asking ThePornDB %d/%d" % (i + 1, len(tcand)))
-            try:
-                sc = _tpdb_lookup(tpdb_key, oshashes.get(fp), hashes.get(fp))
-            except RuntimeError as e:
-                if "rejected the API key" in str(e):
-                    _say(host, "ThePornDB rejected the API key, source skipped")
-                    break
-                tfails += 1
-                _log("ThePornDB error: %s" % str(e)[:200])
-                if tfails >= 5 and not tpdb:
-                    _say(host, "ThePornDB keeps failing, source skipped")
-                    break
-                continue
-            if sc:
-                tpdb[fp] = sc
-            time.sleep(TPDB_PAUSE)
+    # remaining files: ThePornDB (hash, then name) and StashDB name search. Files run in parallel; each file goes
+    # through the sources in order and stops at the first hit.
+    tpdb, tpdb_how, rejected, texts = {}, {}, {}, {}
+    stop = {"tpdb": not tpdb_key, "stash_text": False, "stash_err": None}
+    cnt = {"hash": 0, "ttext": 0, "terr": 0, "serr": 0, "done": 0}
+    lk = threading.Lock()
+    rest = [fp for fp in files if fp not in scenes]
+    t_rest = time.time()
 
-    if tpdb_key:
-        _log("ThePornDB hash: %d found" % len(tpdb))
-    if tpdb_key and use_text:
-        tt = [(fp, _clean_filename(os.path.basename(fp))) for fp in files if fp not in scenes and fp not in tpdb]
-        tt = [(fp, q) for fp, q in tt if q]
-        tn, tfails = 0, 0
-        for i, (fp, q) in enumerate(tt):
-            _say(host, "ThePornDB text %d/%d" % (i + 1, len(tt)))
-            try:
-                found = _tpdb_text(tpdb_key, q, durs.get(fp))
-            except RuntimeError as e:
-                if "rejected the API key" in str(e):
-                    _say(host, "ThePornDB rejected the API key, text source skipped")
-                    break
-                tfails += 1
-                _log("ThePornDB text error: %s" % str(e)[:200])
-                if tfails >= 5 and not tn:
-                    break
-                continue
-            if found:
-                tpdb[fp] = found[0]
-                tn += 1
-                _log("ThePornDB text: %s -> score %.2f" % (os.path.basename(fp)[:60], found[1]))
-            time.sleep(TPDB_PAUSE)
-        _log("ThePornDB text: %d found of %d, %d error(s)" % (tn, len(tt), tfails))
-        _log("ThePornDB total: %d found" % len(tpdb))
+    def _rest_one(fp):
+        out, base = {}, os.path.basename(fp)
+        q = _clean_filename(base) if use_text else None
+        try:
+            if tpdb_key and not stop["tpdb"] and (hashes.get(fp) or oshashes.get(fp)):
+                try:
+                    sc = _tpdb_lookup(tpdb_key, oshashes.get(fp), hashes.get(fp))
+                except RuntimeError as e:
+                    sc = None
+                    if "rejected the API key" in str(e):
+                        stop["tpdb"] = True
+                        _say(host, "ThePornDB rejected the API key, source skipped")
+                    else:
+                        _log("ThePornDB error: %s" % str(e)[:200])
+                        with lk:
+                            cnt["terr"] += 1
+                            if cnt["terr"] >= 5 and not (cnt["hash"] or cnt["ttext"]):
+                                stop["tpdb"] = True
+                if sc:
+                    out["tpdb"] = (sc, "hash", None)
+                    with lk:
+                        cnt["hash"] += 1
+                time.sleep(TPDB_PAUSE)
+            if "tpdb" not in out and tpdb_key and not stop["tpdb"] and q:
+                try:
+                    found, rej = _tpdb_text(tpdb_key, q, durs.get(fp))
+                except RuntimeError as e:
+                    found, rej = None, None
+                    if "rejected the API key" in str(e):
+                        stop["tpdb"] = True
+                        _say(host, "ThePornDB rejected the API key, source skipped")
+                    else:
+                        _log("ThePornDB text error: %s" % str(e)[:200])
+                        with lk:
+                            cnt["terr"] += 1
+                            if cnt["terr"] >= 5 and not (cnt["hash"] or cnt["ttext"]):
+                                stop["tpdb"] = True
+                if found:
+                    out["tpdb"] = (found[0], "text", found[1])
+                    with lk:
+                        cnt["ttext"] += 1
+                elif rej:
+                    out["rej"] = rej
+                time.sleep(TPDB_PAUSE)
+            if ("tpdb" not in out and use_text and key and q and not stop["stash_text"]
+                    and not (use_meta and _meta_name(metas.get(fp), base))):
+                try:
+                    found = _text_search(key, q, durs.get(fp))
+                except RuntimeError as e:
+                    found = None
+                    if "rejected the API key" in str(e):
+                        stop["stash_err"] = e
+                        stop["stash_text"] = True
+                    else:
+                        _log("text search error: %s" % str(e)[:200])
+                        with lk:
+                            cnt["serr"] += 1
+                            if cnt["serr"] >= 5 and not texts:
+                                stop["stash_text"] = True
+                if found:
+                    out["text"] = found
+                time.sleep(TEXT_PAUSE)
+        except Exception as e:
+            _log("search error: %s" % str(e)[:200])
+        with lk:
+            cnt["done"] += 1
+            n = cnt["done"]
+        _say(host, "Searching ThePornDB / StashDB %d/%d" % (n, len(rest)))
+        return out
+
+    if rest and (tpdb_key or use_text):
+        with ThreadPoolExecutor(max_workers=max(1, min(4, int(workers or 1)))) as ex:
+            results = list(ex.map(_rest_one, rest))
+        if stop["stash_err"]:
+            raise stop["stash_err"]
+        for fp, out in zip(rest, results):
+            if out.get("tpdb"):
+                sc, how, sco = out["tpdb"]
+                tpdb[fp] = sc
+                tpdb_how[fp] = (how, sco)
+            if out.get("rej"):
+                rejected[fp] = out["rej"]
+            if out.get("text"):
+                texts[fp] = out["text"]
+        if tpdb_key:
+            _log("ThePornDB: %d by hash, %d by name, %d error(s)" % (cnt["hash"], cnt["ttext"], cnt["terr"]))
+        if use_text:
+            _log("text search (StashDB): %d found, %d error(s)" % (len(texts), cnt["serr"]))
+        _log("parallel search done in %.1fs for %d file(s)" % (time.time() - t_rest, len(rest)))
     # phash already cached for oshash-found files helps duplicate detection (never computed just for it)
     for fp in files:
         if fp not in hashes and cks.get(fp) and cache.get(cks[fp]):
             hashes[fp] = cache[cks[fp]]
 
-    # last step (optional): text search by cleaned file name, only for files that nothing else could name
-    texts, text_errs = {}, 0
-    if use_text:
-        cand = []
-        for fp in files:
-            if fp in scenes or fp in tpdb or (use_meta and _meta_name(metas.get(fp), os.path.basename(fp))):
-                continue
-            q = _clean_filename(os.path.basename(fp))
-            if q:
-                cand.append((fp, q))
-        for i, (fp, q) in enumerate(cand):
-            _say(host, "Text search %d/%d" % (i + 1, len(cand)))
-            try:
-                found = _text_search(key, q, durs.get(fp))
-            except RuntimeError as e:
-                if "rejected the API key" in str(e):
-                    raise
-                found, text_errs = None, text_errs + 1
-                _log("text search error: %s" % str(e)[:200])
-                if text_errs >= 5 and not texts:
-                    _say(host, "Text search keeps failing, skipping it")
-                    break
-            if found:
-                texts[fp] = found
-            time.sleep(TEXT_PAUSE)
-
-    if use_text:
-        _log("text search: %d found, %d error(s)" % (len(texts), text_errs))
     outdir = os.path.join(folder, OUT_DIR)
     dups = _find_dups(hashes, oshashes)
     items, used = [], set()
@@ -975,6 +1054,25 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
             stem_base = _name(tpl, texts[fp][0], infos.get(fp))
             src = "text search"
             it["score"] = texts[fp][1]
+        sc_obj, how, sco = None, None, None
+        if src == "StashDB":
+            sc_obj, how = scenes[fp], "hash"
+        elif src == "ThePornDB":
+            sc_obj = tpdb[fp]
+            how, sco = tpdb_how.get(fp, ("hash", None))
+        elif src == "text search":
+            sc_obj, how, sco = texts[fp][0], "text", texts[fp][1]
+        if sc_obj is not None:
+            if sco is not None:
+                it["score"] = sco
+            it["verdict"] = _verdict(how, sco, _dur_diff(durs.get(fp), sc_obj.get("duration")))
+            it["info"] = _match_info(how, sco, durs.get(fp), sc_obj.get("duration"))
+        elif fp in rejected:
+            rsc, rsco = rejected[fp]
+            it["closest"] = "closest on ThePornDB: '%s' (match %d%%, %s)" % (
+                (rsc.get("title") or "")[:70], int(round(rsco * 100)),
+                ("file %s | scene %s" % (_fmt_len(durs.get(fp)), _fmt_len(rsc.get("duration")))) if durs.get(fp)
+                else "scene %s" % _fmt_len(rsc.get("duration")))
         if stem_base:
             ext = os.path.splitext(old)[1]
             new, n = stem_base + ext, 2
@@ -990,7 +1088,9 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
             _nm(host, it["rel"]), oshashes.get(fp), hashes.get(fp),
             it.get("src") or ("ERROR: " + str(it.get("error")) if it.get("error") else "not found"),
             _nm(host, it["new"]) if it.get("new") else "-",
-            " | score %.2f" % it["score"] if it.get("score") is not None else ""))
+            ((" | score %.2f" % it["score"]) if it.get("score") is not None else "")
+            + ((" | " + it["verdict"] + " | " + it["info"]) if it.get("verdict") else "")
+            + ((" | " + it["closest"]) if it.get("closest") else "")))
     _log("scan done in %.1fs: %d video(s), %d named, %d not named"
          % (time.time() - t_start, len(items), sum(1 for i in items if i.get("new")),
             sum(1 for i in items if not i.get("new"))))
@@ -1374,7 +1474,7 @@ def _tpdb_scene(resp):
 
 def _tpdb_text(key, query, dur=None):
     """ThePornDB text search (GET /scenes?parse=...). Tries the full cleaned name, then shorter variants.
-    Returns (scene, score) of the best title match, or None. Logs the best rejected candidate."""
+    Returns (found, rejected): each is (scene, score) or None. Logs the best rejected candidate."""
     import urllib.parse
     words = query.split()
     variants = [query]
@@ -1395,11 +1495,12 @@ def _tpdb_text(key, query, dur=None):
             if v > best_s:
                 best, best_s = sc, v
         if best is not None and best_s >= TEXT_MIN_SCORE:
-            return best, best_s
+            return (best, best_s), None
     if best is not None:
         _log("ThePornDB text rejected: best score %.2f (min %.2f) title='%s' dur_file=%s dur_scene=%s"
              % (best_s, TEXT_MIN_SCORE, best["title"][:60], dur, best.get("duration")))
-    return None
+        return None, (best, best_s)
+    return None, None
 
 
 def _tpdb_scenes(resp):
