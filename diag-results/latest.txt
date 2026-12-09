@@ -1,16 +1,32 @@
-# Diagnostics (ffmpeg_test) 2026-12-09 13:14:38 UTC, diag.py v2026-12-09a
+# Diagnostics (job) 2026-12-09 13:23:15 UTC, diag.py v2026-12-09a
+
+job: ffmpeg-folder-1796822521
+title: ffmpeg frame grab from Angela folder
 
 ## ffmpeg test (can this phone run it?) (ffmpeg_test)
 machine: aarch64 | python: 3.14.2
 android_api: 33 | abis: arm64-v8a,armeabi-v7a,armeabi
-Download folder readable: 65 entries, ffmpeg-like: ['ffmpeg', 'Android-FFmpeg-Prebuilt-main.zip']
+Download folder readable: 66 entries, ffmpeg-like: ['ffmpeg', 'Android-FFmpeg-Prebuilt-main.zip']
 file: /storage/emulated/0/Download/ffmpeg (15713352 bytes; other candidates: 1)
 ELF: True | class: 64 | machine: 183 (183=arm64, 40=arm32, 62=x86_64) | dynamic loader: True
 copied to private folder: OK (files)
--version direct: rc=None 0.1s | PermissionError: [Errno 13] Permission denied: '/data/user/0/org.redi2213.ytbridge_v4/files/ffmpeg_test/ffmpeg
--version via linker64: rc=0 0.4s | ffmpeg version 9.0 Copyright (c) 2000-2026 the FFmpeg developers
+-version direct: rc=None 0.0s | PermissionError: [Errno 13] Permission denied: '/data/user/0/org.redi2213.ytbridge_v4/files/ffmpeg_test/ffmpeg
+-version via linker64: rc=0 0.2s | ffmpeg version 9.0 Copyright (c) 2000-2026 the FFmpeg developers
 -version from original path: rc=None 0.0s | PermissionError: [Errno 13] Permission denied: '/storage/emulated/0/Download/ffmpeg'
 RESULT: ffmpeg RUNS (via linker64)
 decoders: h264=yes, hevc=yes, vp9=yes, av1=yes, mpeg4=yes
 filters: scale=yes, tile=yes, fps=yes, select=yes
-frame grab: skipped (add video=<phone path of one video> to the job)
+frame grab at 5s from 12 file(s) (names hidden: repo is public)
+  #1 58 MB: rc=0 0.2s jpg=3789 bytes 
+  #2 67 MB: rc=0 0.2s jpg=1276 bytes 
+  #3 234 MB: rc=0 0.3s jpg=5033 bytes 
+  #4 65 MB: rc=0 0.2s jpg=5097 bytes 
+  #5 44 MB: rc=0 0.2s jpg=3925 bytes 
+  #6 24 MB: rc=0 0.2s jpg=3227 bytes 
+  #7 54 MB: rc=0 0.2s jpg=3284 bytes 
+  #8 54 MB: rc=0 0.2s jpg=1520 bytes 
+  #9 67 MB: rc=0 0.2s jpg=4169 bytes 
+  #10 67 MB: rc=0 0.2s jpg=4200 bytes 
+  #11 55 MB: rc=0 0.2s jpg=2899 bytes 
+  #12 65 MB: rc=0 0.2s jpg=4755 bytes 
+total grab time: 2.6s
