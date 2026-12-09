@@ -92,6 +92,7 @@ BUILTIN_PROFILES = {
 LOG_MAX = 4000
 LOG_BYTES = 400000
 _L = []
+_S = {"items": [], "dry": False, "stats": None, "rows": [], "runner": None}
 
 
 def _log(msg):
