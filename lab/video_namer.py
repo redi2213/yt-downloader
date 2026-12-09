@@ -10,6 +10,7 @@ Confirmed files are renamed AND moved into a "rename" sub-folder of the scanned 
 are not found are moved to "not-found" automatically (errors stay, duplicates only move with their button).
 Custom preset: pick up to 8 parts (studio, parent studio, date, year, title, performers, tags, quality, duration) in any order + a separator.
 Quality (1080p, 4K...) and duration come from the file itself (ffmpeg); tags (max 3) and parent studio come from StashDB.
+Settings screen holds all options (scan mode, name preset, speed, sources, API keys); the main screen only has folder + Scan.
 All texts are English on purpose (Termux breaks Persian).
 Needs an arm64 static ffmpeg at Download/ffmpeg (run via linker64 from a private copy)."""
 import json
@@ -61,32 +62,157 @@ DEFAULT_SLOTS = ["performers", "title", "date", "none", "none", "none", "none", 
 SEPARATORS = [("Space - Space ( - )", " - "), ("Space", " "), ("Underscore (_)", "_"), ("Dot (.)", "."),
               ("Dash (-)", "-"), ("Comma + space (, )", ", ")]
 DEFAULT_SEP = " - "
+MODES = [
+    ("Auto: hash, then file tags (default)", "auto"),
+    ("StashDB hash only (fast, safest)", "hash"),
+    ("StashDB + ThePornDB hash", "hash_tpdb"),
+    ("File name search only (no hashing)", "name"),
+    ("Everything (slowest)", "all"),
+    ("Custom (use the switches below)", "custom"),
+]
+DEFAULT_MODE = "auto"
+MODE_HELP = ("Auto: StashDB by hash, then the title tag inside the file.\n"
+             "Hash only: StashDB by hash, nothing else.\n"
+             "Hash + ThePornDB: also asks ThePornDB for files StashDB missed (needs its key).\n"
+             "File name only: no hashing and no ffmpeg; searches StashDB by the cleaned file name (less certain).\n"
+             "Everything: hash, ThePornDB, file tags, then name search.")
 _S = {"items": [], "rows": [], "runner": None}
 
 
+def _mode_flags(host, mode):
+    """Scan mode -> which sources run. Custom reads the saved switches."""
+    if mode == "hash":
+        return {"hash_on": True, "use_meta": False, "use_tpdb": False, "use_text": False}
+    if mode == "hash_tpdb":
+        return {"hash_on": True, "use_meta": False, "use_tpdb": True, "use_text": False}
+    if mode == "name":
+        return {"hash_on": False, "use_meta": False, "use_tpdb": False, "use_text": True}
+    if mode == "all":
+        return {"hash_on": True, "use_meta": True, "use_tpdb": True, "use_text": True}
+    if mode == "custom":
+        return {"hash_on": True, "use_meta": bool(host.store.get("use_meta", True)),
+                "use_tpdb": bool(host.store.get("use_tpdb", False)),
+                "use_text": bool(host.store.get("use_text", False))}
+    return {"hash_on": True, "use_meta": True, "use_tpdb": False, "use_text": False}
+
+
+def _label(options, value, default=""):
+    for text, v in options:
+        if v == value:
+            return text
+    return default
+
+
+def _template(host):
+    """Name template from the saved settings, or None when Custom has no parts."""
+    preset = host.store.get("preset", PRESETS[0][1])
+    if preset not in [v for _, v in PRESETS]:
+        preset = PRESETS[0][1]
+    if preset == "custom":
+        fields = _pick_fields(host.store.get("slots") or DEFAULT_SLOTS)
+        if not fields:
+            return None
+        sep = host.store.get("sep", DEFAULT_SEP)
+        if sep not in [v for _, v in SEPARATORS]:
+            sep = DEFAULT_SEP
+        return {"fields": fields, "sep": sep}
+    return preset
+
+
+def _summary(host):
+    mode = host.store.get("mode", DEFAULT_MODE)
+    if mode not in [v for _, v in MODES]:
+        mode = DEFAULT_MODE
+    preset = host.store.get("preset", PRESETS[0][1])
+    return "Mode: %s\nName: %s\nSpeed: %s | Subfolders: %s" % (
+        _label(MODES, mode), _label(PRESETS, preset, PRESETS[0][0]),
+        host.store.get("workers", DEFAULT_WORKERS) or DEFAULT_WORKERS,
+        "yes" if host.store.get("recursive", False) else "no")
+
+
 # ---------------------------------------------------------------- UI
-def build(host, change_key=False, change_tpdb=False):
+def build(host):
     host.title("Video namer")
-    host.text("Reads every video in a folder, makes a fast oshash (phash only if not found), asks StashDB and shows old -> new "
-              "names. Nothing is renamed until you confirm; confirmed files are moved to a '%s' sub-folder. "
-              "Not found files go to '%s' after Apply." % (OUT_DIR, NF_DIR))
-    saved_key = (host.store.get("stash_key", "") or "").strip()
+    host.text("Reads every video in a folder, finds it in StashDB (and optionally ThePornDB / file name) and shows "
+              "old -> new names. Nothing is renamed until you confirm; confirmed files are moved to a '%s' "
+              "sub-folder. Not found files go to '%s' after Apply." % (OUT_DIR, NF_DIR))
 
     folder = host.input("Folder path")
     _fill(folder, host.store.get("folder", DEFAULT_FOLDER))
 
+    def _save_folder():
+        host.store.set("folder", (folder.text or "").strip())
+
     def choose():
-        _save_form()
+        _save_folder()
         host.show(browse, (folder.text or "").strip() or DEFAULT_FOLDER)
 
     host.button("Choose folder", choose)
+    host.text(_summary(host))
+    host.status()
 
-    key = None
-    if saved_key and not change_key:
-        host.text("StashDB API key: saved (****%s)" % saved_key[-4:])
-        host.button("Change key", lambda: (_save_form(), host.replace(build, True, change_tpdb)))
-    else:
-        key = host.input("StashDB API key (saved after the first scan)")
+    def open_settings():
+        _save_folder()
+        host.show(settings)
+
+    def go():
+        f = (folder.text or "").strip()
+        if not os.path.isdir(f):
+            host.set_status("Folder not found")
+            return
+        k = (host.store.get("stash_key", "") or "").strip()
+        if not k:
+            host.set_status("Set the StashDB API key in Settings")
+            open_settings()
+            return
+        mode = host.store.get("mode", DEFAULT_MODE)
+        fl = _mode_flags(host, mode)
+        tk = (host.store.get("tpdb_key", "") or "").strip()
+        if fl["use_tpdb"] and not tk:
+            host.set_status("Set the ThePornDB API key in Settings")
+            open_settings()
+            return
+        t = _template(host)
+        if t is None:
+            host.set_status("Custom name: choose at least one part in Settings")
+            open_settings()
+            return
+        _save_folder()
+        n = int(host.store.get("workers", DEFAULT_WORKERS) or DEFAULT_WORKERS)
+        recursive = bool(host.store.get("recursive", False))
+        host.set_status("Starting...")
+
+        def work():
+            return _scan(host, f, k, t, n, recursive, fl["use_meta"], fl["use_text"],
+                         tk if fl["use_tpdb"] else None, fl["hash_on"])
+
+        def done(result, error):
+            if error:
+                host.set_status("Failed: %s" % str(error)[:200])
+                return
+            _S["items"] = result
+            host.set_status("Done: %d video(s)" % len(result))
+            host.show(review)
+
+        host.background(work, done=done)
+
+    host.button("Scan folder", go)
+    host.button("Settings", open_settings)
+    last = host.store.get("undo") or {}
+    if last.get("moves"):
+        host.button("Undo last batch (%d file(s))" % len(last["moves"]), lambda: _undo(host))
+    host.back_button("Back")
+
+
+def settings(host, change_key=False, change_tpdb=False):
+    host.title("Settings")
+
+    host.text("Scan mode:")
+    stored_mode = host.store.get("mode", DEFAULT_MODE)
+    if stored_mode not in [v for _, v in MODES]:
+        stored_mode = DEFAULT_MODE
+    mode = host.dropdown(MODES, default=stored_mode, title="Scan mode")
+    host.text(MODE_HELP)
 
     host.text("Name preset:")
     stored_preset = host.store.get("preset", PRESETS[0][1])
@@ -110,83 +236,47 @@ def build(host, change_key=False, change_tpdb=False):
                      default=int(host.store.get("workers", DEFAULT_WORKERS) or DEFAULT_WORKERS))
     host.text("Include subfolders:")
     rec = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("recursive", False)))
-    host.text("Scan file metadata (title tag) as a second source:")
+
+    host.text("Custom mode switches (used only when Scan mode is Custom):")
+    host.text("File metadata (title tag) as a second source:")
     meta_opt = host.choice([("Yes", True), ("No", False)], default=bool(host.store.get("use_meta", True)))
-    host.text("Use ThePornDB as second source (only for files StashDB did not find; results shown in their own section, default Skip):")
+    host.text("ThePornDB for files StashDB did not find:")
     tpdb_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("use_tpdb", False)))
+    host.text("Text search by file name for the rest (more requests, less certain):")
+    text_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("use_text", False)))
+
+    host.text("API keys:")
+    saved_key = (host.store.get("stash_key", "") or "").strip()
+    key = None
+    if saved_key and not change_key:
+        host.text("StashDB API key: saved (****%s)" % saved_key[-4:])
+        host.button("Change StashDB key", lambda: (_save_form(), host.replace(settings, True, change_tpdb)))
+    else:
+        key = host.input("StashDB API key")
     saved_tpdb = (host.store.get("tpdb_key", "") or "").strip()
     tkey = None
     if saved_tpdb and not change_tpdb:
         host.text("ThePornDB API key: saved (****%s)" % saved_tpdb[-4:])
-        host.button("Change ThePornDB key", lambda: (_save_form(), host.replace(build, change_key, True)))
+        host.button("Change ThePornDB key", lambda: (_save_form(), host.replace(settings, change_key, True)))
     else:
-        tkey = host.input("ThePornDB API key (only needed when the option above is Yes)")
-    host.text("Text search for not-found videos (last step, needs more requests; results are less certain):")
-    text_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("use_text", False)))
-    host.status()
+        tkey = host.input("ThePornDB API key (only needed for ThePornDB modes)")
 
     def _save_form():
-        host.store.set("folder", (folder.text or "").strip())
+        host.store.set("mode", mode.value)
         host.store.set("preset", preset.value)
         host.store.set("slots", [s.value for s in slots])
         host.store.set("sep", sep.value)
         host.store.set("workers", wk.value)
         host.store.set("recursive", bool(rec.value))
         host.store.set("use_meta", bool(meta_opt.value))
-        host.store.set("use_text", bool(text_opt.value))
         host.store.set("use_tpdb", bool(tpdb_opt.value))
+        host.store.set("use_text", bool(text_opt.value))
+        if key is not None and (key.text or "").strip():
+            host.store.set("stash_key", key.text.strip())
+        if tkey is not None and (tkey.text or "").strip():
+            host.store.set("tpdb_key", tkey.text.strip())
 
-    def go():
-        f = (folder.text or "").strip()
-        k = (key.text or "").strip() if key is not None else ""
-        k = k or saved_key
-        if not os.path.isdir(f):
-            host.set_status("Folder not found")
-            return
-        if not k:
-            host.set_status("Enter the StashDB API key")
-            return
-        tk = (tkey.text or "").strip() if tkey is not None else ""
-        tk = tk or saved_tpdb
-        use_tpdb = bool(tpdb_opt.value)
-        if use_tpdb and not tk:
-            host.set_status("Enter the ThePornDB API key")
-            return
-        if preset.value == "custom":
-            fields = _pick_fields([s.value for s in slots])
-            if not fields:
-                host.set_status("Custom: choose at least one part")
-                return
-            t = {"fields": fields, "sep": sep.value}
-        else:
-            t = preset.value
-        _save_form()
-        host.store.set("stash_key", k)
-        if tk:
-            host.store.set("tpdb_key", tk)
-        n = int(wk.value)
-        recursive = bool(rec.value)
-        use_meta = bool(meta_opt.value)
-        use_text = bool(text_opt.value)
-        host.set_status("Starting...")
-
-        def work():
-            return _scan(host, f, k, t, n, recursive, use_meta, use_text, tk if use_tpdb else None)
-
-        def done(result, error):
-            if error:
-                host.set_status("Failed: %s" % str(error)[:200])
-                return
-            _S["items"] = result
-            host.set_status("Done: %d video(s)" % len(result))
-            host.show(review)
-
-        host.background(work, done=done)
-
-    host.button("Scan folder", go)
-    last = host.store.get("undo") or {}
-    if last.get("moves"):
-        host.button("Undo last batch (%d file(s))" % len(last["moves"]), lambda: _undo(host))
+    host.button("Save", lambda: (_save_form(), host.back()))
     host.back_button("Back")
 
 
@@ -432,7 +522,7 @@ def _say(host, msg):
 
 
 # ---------------------------------------------------------------- scan
-def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_meta=True, use_text=False, tpdb_key=None):
+def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_meta=True, use_text=False, tpdb_key=None, hash_on=True):
     files = _list_videos(folder, recursive)
     if not files:
         raise RuntimeError("no videos in the folder")
@@ -468,7 +558,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
 
     oshashes, cks = {}, {}
     with ThreadPoolExecutor(max_workers=MAX_WORKERS) as ex:
-        for fp, o, ck in ex.map(fast, files):
+        for fp, o, ck in ex.map(fast, files if hash_on else []):
             if o:
                 oshashes[fp] = o
             if ck:
@@ -517,7 +607,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
                 _say(host, "ffmpeg not available: quality/duration skipped for found files")
 
     # step 2: phash only for files StashDB did not know by oshash
-    todo = [fp for fp in files if fp not in scenes]
+    todo = [fp for fp in files if fp not in scenes] if hash_on else []
     hashes, metas, errors, durs = {}, {}, {}, {}
     if todo:
         runner = _ffmpeg()
@@ -1162,3 +1252,4 @@ def _dct_hash(raw):
         if p > med:
             h |= 1 << (63 - idx)
     return "%016x" % h
+
