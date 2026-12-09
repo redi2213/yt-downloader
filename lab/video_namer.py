@@ -890,7 +890,31 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
             time.sleep(TPDB_PAUSE)
 
     if tpdb_key:
-        _log("ThePornDB: %d found" % len(tpdb))
+        _log("ThePornDB hash: %d found" % len(tpdb))
+    if tpdb_key and use_text:
+        tt = [(fp, _clean_filename(os.path.basename(fp))) for fp in files if fp not in scenes and fp not in tpdb]
+        tt = [(fp, q) for fp, q in tt if q]
+        tn, tfails = 0, 0
+        for i, (fp, q) in enumerate(tt):
+            _say(host, "ThePornDB text %d/%d" % (i + 1, len(tt)))
+            try:
+                found = _tpdb_text(tpdb_key, q, durs.get(fp))
+            except RuntimeError as e:
+                if "rejected the API key" in str(e):
+                    _say(host, "ThePornDB rejected the API key, text source skipped")
+                    break
+                tfails += 1
+                _log("ThePornDB text error: %s" % str(e)[:200])
+                if tfails >= 5 and not tn:
+                    break
+                continue
+            if found:
+                tpdb[fp] = found[0]
+                tn += 1
+                _log("ThePornDB text: %s -> score %.2f" % (os.path.basename(fp)[:60], found[1]))
+            time.sleep(TPDB_PAUSE)
+        _log("ThePornDB text: %d found of %d, %d error(s)" % (tn, len(tt), tfails))
+        _log("ThePornDB total: %d found" % len(tpdb))
     # phash already cached for oshash-found files helps duplicate detection (never computed just for it)
     for fp in files:
         if fp not in hashes and cks.get(fp) and cache.get(cks[fp]):
@@ -1274,9 +1298,14 @@ def _post(key, body):
 def _tpdb_get(key, h, algo):
     """GET /scenes?hash=<hash>&hashType=OSHASH|PHASH with Bearer key. {} when nothing is found."""
     import urllib.parse
+    url = "%s?hash=%s&hashType=%s" % (TPDB_URL, urllib.parse.quote(str(h)), algo)
+    return _tpdb_fetch(key, url, "hash %s %s" % (algo, str(h)[:16]))
+
+
+def _tpdb_fetch(key, url, what=""):
+    """GET url with the Bearer key (3 tries). {} when nothing is found. Logs HTTP status and item count."""
     import urllib.request
     import urllib.error
-    url = "%s?hash=%s&hashType=%s" % (TPDB_URL, urllib.parse.quote(str(h)), algo)
     hdr = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": "yt-bridge-lab/1.0"}
     for attempt in range(3):
         try:
@@ -1288,15 +1317,21 @@ def _tpdb_get(key, h, algo):
                 rr = requests.get(url, headers=hdr, timeout=40)
                 if rr.status_code >= 400:
                     raise urllib.error.HTTPError(url, rr.status_code, "", rr.headers, None)
-                return rr.json() or {}
+                js = rr.json() or {}
+                _tpdb_trace(what, rr.status_code, js)
+                return js
             with urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=40) as resp:
-                return json.loads(resp.read().decode()) or {}
+                js = json.loads(resp.read().decode()) or {}
+                _tpdb_trace(what, resp.status, js)
+                return js
         except urllib.error.HTTPError as e:
             if e.code in (401, 403):
                 raise RuntimeError("ThePornDB rejected the API key (HTTP %d)" % e.code)
             if e.code == 404:
+                _log("ThePornDB %s -> HTTP 404" % what)
                 return {}
             if attempt == 2:
+                _log("ThePornDB %s -> HTTP %d" % (what, e.code))
                 raise RuntimeError("ThePornDB: HTTP %d" % e.code)
             if e.code == 429:
                 try:
@@ -1313,8 +1348,35 @@ def _tpdb_get(key, h, algo):
     raise RuntimeError("ThePornDB: no answer")
 
 
+def _tpdb_trace(what, status, js):
+    d = (js or {}).get("data")
+    n = 1 if isinstance(d, dict) else (len(d) if isinstance(d, list) else -1)
+    _log("ThePornDB %s -> HTTP %s, %s item(s)%s" % (what, status, n, "" if n >= 0 else " (unexpected shape: keys=%s)" % list((js or {}).keys())[:6]))
+
+
 def _tpdb_scene(resp):
     """First usable scene of a ThePornDB answer, mapped to the StashDB-like dict that _name expects."""
+    r = _tpdb_scenes(resp)
+    return r[0] if r else None
+
+
+def _tpdb_text(key, query, dur=None):
+    """ThePornDB text search (GET /scenes?parse=<cleaned name>). Returns (scene, score) of the best title match, or None."""
+    import urllib.parse
+    url = "%s?parse=%s&limit=10" % (TPDB_URL, urllib.parse.quote(query))
+    best, best_s = None, 0.0
+    for sc in _tpdb_scenes(_tpdb_fetch(key, url, "text '%s'" % query[:50])):
+        v = _title_score(query, sc, dur)
+        if v > best_s:
+            best, best_s = sc, v
+    if best is None or best_s < TEXT_MIN_SCORE:
+        return None
+    return best, best_s
+
+
+def _tpdb_scenes(resp):
+    """All usable scenes of a ThePornDB answer, mapped to the StashDB-like dict that _name expects."""
+    out = []
     data = (resp or {}).get("data")
     items = [data] if isinstance(data, dict) else (data if isinstance(data, list) else [])
     for x in items:
@@ -1328,11 +1390,11 @@ def _tpdb_scene(resp):
             if nm.strip():
                 perfs.append({"performer": {"name": nm.strip()}})
         tags = [{"name": t["name"]} for t in (x.get("tags") or []) if isinstance(t, dict) and t.get("name")]
-        return {"title": x["title"].strip(), "release_date": str(x.get("date") or "")[:10],
-                "duration": x.get("duration"), "performers": perfs, "tags": tags,
-                "studio": {"name": site.get("name") or "",
-                           "parent": {"name": (par.get("name") if isinstance(par, dict) else "") or ""}}}
-    return None
+        out.append({"title": x["title"].strip(), "release_date": str(x.get("date") or "")[:10],
+                    "duration": x.get("duration"), "performers": perfs, "tags": tags,
+                    "studio": {"name": site.get("name") or "",
+                               "parent": {"name": (par.get("name") if isinstance(par, dict) else "") or ""}}})
+    return out
 
 
 def _tpdb_lookup(key, oshash, phash):
@@ -1502,4 +1564,5 @@ def _dct_hash(raw):
         if p > med:
             h |= 1 << (63 - idx)
     return "%016x" % h
+
 
