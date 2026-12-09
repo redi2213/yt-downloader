@@ -246,6 +246,11 @@ class Browser:
         on = bool(on)
         return self._push("adblock", on, "setAdBlock", on)
 
+    def set_extra_ads(self, rules, js):
+        """Extra ad hosts and page rules of single sites (core/ad_rules.py; native, an older APK answers False)."""
+        rules, js = str(rules or ""), str(js or "")
+        return self._push("extra_ads", (rules, js), "setExtraAds", rules, js)
+
     # -- inspector (screens/browser_tools.py, Inspect page): native too; an older APK has none of these methods.
     def inspect(self, kind):
         """Starts reading the shown page ("html" or "links"); the text comes with inspect_result()."""
