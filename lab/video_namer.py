@@ -2,6 +2,8 @@
 not found by oshash get the Stash-style perceptual hash (5x5 sprite, DCT phash) and a second StashDB
 lookup -> list "old name -> new name" that you confirm. Optional second source: the title inside the file
 metadata (shown in its own section at the end of Review, default Skip).
+Optional last resort (default No): text search in StashDB by the cleaned file name for files still not found
+(own section at the very end of Review, tagged [text search], default Skip).
 Also: optional subfolders, duplicate detection (same oshash or near phash), Move not-found / Move duplicates buttons, Undo.
 Confirmed files are renamed AND moved into a "rename" sub-folder of the scanned folder. After Apply, files that
 are not found are moved to "not-found" automatically (errors stay, duplicates only move with their button).
@@ -16,6 +18,8 @@ import shutil
 import struct
 import subprocess
 import threading
+import time
+import difflib
 from concurrent.futures import ThreadPoolExecutor
 
 EXTS = (".mp4", ".mkv", ".avi", ".mov", ".webm", ".ts", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg")
@@ -27,6 +31,9 @@ NF_DIR = "not-found"
 DUP_DIR = "duplicates"
 SKIP_DIRS = (OUT_DIR, NF_DIR, DUP_DIR)
 DUP_DISTANCE = 2
+TEXT_PAUSE = 0.7
+TEXT_PER_PAGE = 8
+TEXT_MIN_SCORE = 0.45
 DEFAULT_WORKERS = 3
 MAX_WORKERS = 6
 PRESETS = [
@@ -97,6 +104,8 @@ def build(host, change_key=False):
     rec = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("recursive", False)))
     host.text("Scan file metadata (title tag) as a second source:")
     meta_opt = host.choice([("Yes", True), ("No", False)], default=bool(host.store.get("use_meta", True)))
+    host.text("Text search for not-found videos (last step, needs more requests; results are less certain):")
+    text_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("use_text", False)))
     host.status()
 
     def _save_form():
@@ -107,6 +116,7 @@ def build(host, change_key=False):
         host.store.set("workers", wk.value)
         host.store.set("recursive", bool(rec.value))
         host.store.set("use_meta", bool(meta_opt.value))
+        host.store.set("use_text", bool(text_opt.value))
 
     def go():
         f = (folder.text or "").strip()
@@ -131,10 +141,11 @@ def build(host, change_key=False):
         n = int(wk.value)
         recursive = bool(rec.value)
         use_meta = bool(meta_opt.value)
+        use_text = bool(text_opt.value)
         host.set_status("Starting...")
 
         def work():
-            return _scan(host, f, k, t, n, recursive, use_meta)
+            return _scan(host, f, k, t, n, recursive, use_meta, use_text)
 
         def done(result, error):
             if error:
@@ -196,14 +207,23 @@ def _is_meta(it):
     return bool(it.get("new")) and it.get("src") == "metadata"
 
 
+def _is_text(it):
+    return bool(it.get("new")) and it.get("src") == "text search"
+
+
+def _is_weak(it):
+    return _is_meta(it) or _is_text(it)
+
+
 def review(host):
     items = _S["items"]
-    stash = [i for i in items if i.get("new") and not _is_meta(i)]
+    stash = [i for i in items if i.get("new") and not _is_weak(i)]
     metas = [i for i in items if _is_meta(i)]
+    texts = [i for i in items if _is_text(i)]
     rest = [i for i in items if not i.get("new")]
     dups = [i for i in items if i.get("dup_of")]
-    host.title("Review (%d found, %d not found, %d metadata, %d duplicate)"
-               % (len(stash), len(rest), len(metas), len(dups)))
+    host.title("Review (%d found, %d not found, %d metadata, %d text search, %d duplicate)"
+               % (len(stash), len(rest), len(metas), len(texts), len(dups)))
     host.text("Choose Skip for any you do not want. Applied files are renamed and moved to the '%s' folder; "
               "after Apply, not found files are moved to '%s' by themselves (files with an error stay). "
               "Duplicates only move when you press Move duplicates." % (OUT_DIR, NF_DIR))
@@ -215,7 +235,8 @@ def review(host):
         if it.get("new"):
             tag = it.get("src") or ""
             same = "  (same name, will only be moved)" if it["new"] == it["old"] else ""
-            host.text("[%s] %s\n-> %s%s%s" % (tag, rel, it["new"], same, dup))
+            match = "  (match %d%%)" % int(round(it["score"] * 100)) if it.get("score") is not None else ""
+            host.text("[%s] %s\n-> %s%s%s%s" % (tag, rel, it["new"], match, same, dup))
             rows.append((it, host.choice(["Rename", "Skip"],
                                          default="Rename" if tag == "StashDB" else "Skip")))
         elif it.get("error"):
@@ -233,11 +254,17 @@ def review(host):
                   "A metadata file left on Skip counts as not found.")
         for it in metas:
             show_row(it)
+    if texts:
+        host.text("---- Text search suggestions (guessed from the file name) ----\n"
+                  "Least certain source: check each one. Default Skip. "
+                  "A text-search file left on Skip counts as not found.")
+        for it in texts:
+            show_row(it)
     _S["rows"] = rows
     host.status()
 
     def skipped_meta():
-        return {id(it) for it, ch in rows if _is_meta(it) and ch.value != "Rename"}
+        return {id(it) for it, ch in rows if _is_weak(it) and ch.value != "Rename"}
 
     def apply_all():
         todo = [it for it, ch in rows if ch.value == "Rename" and it.get("new")]
@@ -292,7 +319,7 @@ def review(host):
         move_group(lambda it: bool(it.get("dup_of")), DUP_DIR)
 
     def copy_list():
-        ok = stash + metas
+        ok = stash + metas + texts
         host.copy("\n".join("%s -> %s" % (i["old"], i["new"]) for i in ok) or "(empty)")
         host.set_status("Copied the list")
 
@@ -368,7 +395,7 @@ def _say(host, msg):
 
 
 # ---------------------------------------------------------------- scan
-def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_meta=True):
+def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_meta=True, use_text=False):
     files = _list_videos(folder, recursive)
     if not files:
         raise RuntimeError("no videos in the folder")
@@ -431,7 +458,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
 
     # step 2: phash only for files StashDB did not know by oshash
     todo = [fp for fp in files if fp not in scenes]
-    hashes, metas, errors = {}, {}, {}
+    hashes, metas, errors, durs = {}, {}, {}, {}
     if todo:
         runner = _ffmpeg()
         base = os.path.join(os.path.dirname(runner[-1]), "frames")
@@ -441,7 +468,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
 
         def one(arg):
             idx, fp = arg
-            h, meta, err = None, {}, None
+            h, meta, err, dur = None, {}, None, None
             tmp = os.path.join(base, "w%d" % idx)
             try:
                 dur, meta = _probe(runner, fp)
@@ -461,10 +488,11 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
                 prog2[0] += 1
                 n = prog2[0]
             _say(host, "Hashing (phash) %d/%d" % (n, total2))
-            return fp, h, meta, err
+            return fp, h, meta, err, dur
 
         with ThreadPoolExecutor(max_workers=max(1, min(int(workers or 1), MAX_WORKERS))) as ex:
-            for fp, h, meta, err in ex.map(one, list(enumerate(todo))):
+            for fp, h, meta, err, dur in ex.map(one, list(enumerate(todo))):
+                durs[fp] = dur
                 metas[fp] = (meta or {}) if use_meta else {}
                 if h:
                     hashes[fp] = h
@@ -489,6 +517,31 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
         if fp not in hashes and cks.get(fp) and cache.get(cks[fp]):
             hashes[fp] = cache[cks[fp]]
 
+    # last step (optional): text search by cleaned file name, only for files that nothing else could name
+    texts, text_errs = {}, 0
+    if use_text:
+        cand = []
+        for fp in files:
+            if fp in scenes or (use_meta and _meta_name(metas.get(fp), os.path.basename(fp))):
+                continue
+            q = _clean_filename(os.path.basename(fp))
+            if q:
+                cand.append((fp, q))
+        for i, (fp, q) in enumerate(cand):
+            _say(host, "Text search %d/%d" % (i + 1, len(cand)))
+            try:
+                found = _text_search(key, q, durs.get(fp))
+            except RuntimeError as e:
+                if "rejected the API key" in str(e):
+                    raise
+                found, text_errs = None, text_errs + 1
+                if text_errs >= 5 and not texts:
+                    _say(host, "Text search keeps failing, skipping it")
+                    break
+            if found:
+                texts[fp] = found
+            time.sleep(TEXT_PAUSE)
+
     outdir = os.path.join(folder, OUT_DIR)
     dups = _find_dups(hashes, oshashes)
     items, used = [], set()
@@ -504,6 +557,10 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
         if not stem_base and use_meta:
             stem_base = _meta_name(metas.get(fp), old)
             src = "metadata"
+        if not stem_base and fp in texts:
+            stem_base = _name(tpl, texts[fp][0])
+            src = "text search"
+            it["score"] = texts[fp][1]
         if stem_base:
             ext = os.path.splitext(old)[1]
             new, n = stem_base + ext, 2
@@ -643,6 +700,99 @@ def _meta_name(meta, old):
     if not name or name.lower() == os.path.splitext(old)[0].lower():
         return None
     return name
+
+
+# ---------------------------------------------------------------- text search
+_JUNK = re.compile(
+    r"(?<![a-z0-9])(?:\d{3,4}[pi]|[248]k|uhd|fhd|hd|sd|x26[45]|h\.?26[45]|hevc|avc|aac\d?|ac3|dts|mp[34]|"
+    r"web[ -]?dl|web[ -]?rip|webrip|blu[ -]?ray|brrip|bdrip|dvdrip|hdtv|hdrip|xxx|mkv|avi|wmv|mov|"
+    r"\d{2,3}fps|\d+(?:\.\d+)?\s?(?:mb|gb)|repack|proper|extended|uncut|rq|hq|"
+    r"(?:www\.)?[a-z0-9-]+\.(?:com|net|org|xxx|tv|cc|to|me))(?![a-z0-9])", re.I)
+_SITE = re.compile(r"(?<![a-z0-9])(?:www\.)?[a-z0-9-]+\.(?:com|net|org|xxx|tv|cc|to|me)(?![a-z0-9])", re.I)
+_CAMERA = re.compile(r"^(img|dsc|dscn|mov|vid|pxl|mvi|clip|video|screen[ _-]?recording)[ _-]?\d*[ _-]?\d*$", re.I)
+_DATE = re.compile(r"(?<!\d)(?:(?:19|20)\d{2}[-_. ]\d{1,2}[-_. ]\d{1,2}|\d{2}[-_. ]\d{2}[-_. ]\d{2})(?!\d)")
+
+
+def _clean_filename(name):
+    """File name -> plain search words: no extension, quality/scan tags, dates or separators. None if nothing usable."""
+    t = os.path.splitext(name)[0]
+    t = _SITE.sub(" ", t)
+    t = _DATE.sub(" ", t)
+    t = re.sub(r"[\[\(\{][^\]\)\}]*[\]\)\}]", lambda m: " " if _JUNK.search(m.group(0)) else " " + m.group(0)[1:-1] + " ", t)
+    t = re.sub(r"[_.\-+~]+", " ", t)
+    t = _JUNK.sub(" ", t)
+    t = re.sub(r"[^\w\s']", " ", t, flags=re.U)
+    t = re.sub(r"\s{2,}", " ", t).strip()
+    if len(t) < 3 or _GENERIC.match(t) or _CAMERA.match(t) or not re.search(r"[^\W\d_]{2,}", t, re.U):
+        return None
+    return t[:120]
+
+
+def _norm_words(x):
+    return " ".join(re.findall(r"[^\W_]+", (x or "").lower(), re.U))
+
+
+def _title_score(query, scene, dur=None):
+    """0..1 similarity of the cleaned file name to the scene title (also tried with performers); duration adjusts it."""
+    q = _norm_words(query)
+    if not q:
+        return 0.0
+    title = _norm_words(scene.get("title"))
+    perf = " ".join(_norm_words(p["performer"]["name"]) for p in (scene.get("performers") or []) if p.get("performer"))
+    best = 0.0
+    for cand in (title, (perf + " " + title).strip(), (title + " " + perf).strip()):
+        if not cand:
+            continue
+        r = difflib.SequenceMatcher(None, q, cand).ratio()
+        qs, cs = set(q.split()), set(cand.split())
+        if title:
+            ts = set(title.split())
+            r = max(r, 0.9 * len(qs & ts) / max(1, len(ts)) * min(1.0, len(qs & ts) / max(1, len(qs)) + 0.35))
+        best = max(best, r)
+    sd = scene.get("duration")
+    if dur and sd:
+        diff = abs(float(sd) - float(dur)) / max(float(sd), float(dur))
+        best += 0.1 if diff <= 0.05 else (-0.25 if diff > 0.3 else 0.0)
+    return max(0.0, min(1.0, best))
+
+
+def _text_search(key, query, dur=None):
+    """StashDB text search (queryScenes, input.text). Returns (scene, score) of the best title match, or None."""
+    scenes, last = None, None
+    for date_field in ("release_date", "date"):
+        for extra in (" duration", ""):
+            q = ("query($i:SceneQueryInput!){queryScenes(input:$i){scenes{id title %s%s studio{name} "
+                 "performers{performer{name}}}}}" % (date_field, extra))
+            body = {"query": q, "variables": {"i": {"text": query, "page": 1, "per_page": TEXT_PER_PAGE}}}
+            data = None
+            for attempt in range(3):
+                try:
+                    data = _post(key, body)
+                    break
+                except RuntimeError:
+                    raise
+                except Exception as e:
+                    last = str(e)[:100]
+                    time.sleep(2 * (attempt + 1))
+            if data is None:
+                raise RuntimeError("StashDB text search: %s" % last)
+            if data.get("errors"):
+                last = str(data["errors"][0].get("message"))[:150]
+                continue
+            scenes = ((data.get("data") or {}).get("queryScenes") or {}).get("scenes") or []
+            break
+        if scenes is not None:
+            break
+    if scenes is None:
+        raise RuntimeError("StashDB text search: %s" % last)
+    best, best_s = None, 0.0
+    for sc in scenes:
+        sc_score = _title_score(query, sc, dur)
+        if sc_score > best_s:
+            best, best_s = sc, sc_score
+    if best is None or best_s < TEXT_MIN_SCORE:
+        return None
+    return best, best_s
 
 
 # ---------------------------------------------------------------- StashDB
