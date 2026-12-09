@@ -10,7 +10,7 @@ Confirmed files are renamed AND moved into a "rename" sub-folder of the scanned 
 are not found are moved to "not-found" automatically (errors stay, duplicates only move with their button).
 Custom preset: pick up to 8 parts (studio, parent studio, date, year, title, performers, tags, quality, duration) in any order + a separator.
 Quality (1080p, 4K...) and duration come from the file itself (ffmpeg); tags (max 3) and parent studio come from StashDB.
-Settings screen holds all options (scan mode, name preset, speed, sources, API keys); the main screen only has folder + Scan.
+Full log (Save log to repo -> config/lab-logs/video-namer-latest.txt) for debugging. Settings screen holds all options (scan mode, name preset, speed, sources, API keys); the main screen only has folder + Scan.
 All texts are English on purpose (Termux breaks Persian).
 Needs an arm64 static ffmpeg at Download/ffmpeg (run via linker64 from a private copy)."""
 import json
@@ -20,7 +20,10 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 import threading
+import traceback
+import hashlib
 import time
 import difflib
 from concurrent.futures import ThreadPoolExecutor
@@ -76,7 +79,106 @@ MODE_HELP = ("Auto: StashDB by hash, then the title tag inside the file.\n"
              "Hash + ThePornDB: also asks ThePornDB for files StashDB missed (needs its key).\n"
              "File name only: no hashing and no ffmpeg; searches StashDB by the cleaned file name (less certain).\n"
              "Everything: hash, ThePornDB, file tags, then name search.")
-_S = {"items": [], "rows": [], "runner": None}
+_S = {"items": [], "rows": [], "runner": None, "dry": False, "stats": {}}
+
+
+DEFAULT_VALUES = {"mode": DEFAULT_MODE, "preset": PRESETS[0][1], "slots": DEFAULT_SLOTS, "sep": DEFAULT_SEP,
+                  "workers": DEFAULT_WORKERS, "recursive": False, "use_meta": True, "use_tpdb": False,
+                  "use_text": False, "dry_run": False, "log_mask": False}
+PROFILE_KEYS = ("mode", "preset", "slots", "sep", "workers", "recursive", "use_meta", "use_tpdb", "use_text")
+BUILTIN_PROFILES = {
+    "Fast (hash only)": {"mode": "hash", "workers": 4},
+    "Thorough (everything)": {"mode": "all", "workers": 3},
+    "Names only (no hashing)": {"mode": "name"},
+}
+LOG_MAX = 4000
+LOG_BYTES = 400000
+_L = []
+
+
+def _log(msg):
+    """One line in the in-memory log (kept until the next scan; Save log to repo writes it to config/lab-logs)."""
+    _L.append("%s %s" % (time.strftime("%H:%M:%S"), msg))
+    if len(_L) > LOG_MAX:
+        del _L[:len(_L) - LOG_MAX]
+
+
+def _nm(host, name):
+    """File name for the log: real, or a short hash when 'Mask file names in the log' is on."""
+    if not name:
+        return ""
+    try:
+        if not host.store.get("log_mask", False):
+            return name
+    except Exception:
+        return name
+    return "#%s%s" % (hashlib.sha1(name.encode("utf-8", "ignore")).hexdigest()[:8], os.path.splitext(name)[1])
+
+
+def _errtxt(host, e):
+    try:
+        if host.store.get("log_mask", False):
+            return type(e).__name__
+    except Exception:
+        pass
+    return str(e)[:150]
+
+
+def _fmt_secs(sec):
+    sec = int(sec or 0)
+    return "%dm %02ds" % (sec // 60, sec % 60)
+
+
+def _all_profiles(host):
+    d = dict(BUILTIN_PROFILES)
+    d.update(host.store.get("profiles", {}) or {})
+    return d
+
+
+def _apply_values(host, vals, keys):
+    for k in keys:
+        host.store.set(k, vals.get(k, DEFAULT_VALUES[k]))
+
+
+def _log_text(host):
+    st = host.store
+    ff = os.path.join(DEFAULT_FOLDER, "ffmpeg")
+    head = [
+        "Video namer full log",
+        "saved (UTC): %s" % time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime()),
+        "python: %s | platform: %s" % (sys.version.split()[0], sys.platform),
+        "ffmpeg at %s: %s" % (ff, "yes" if os.path.exists(ff) else "NO"),
+        "keys: stashdb=%s thepornDB=%s" % ("set" if (st.get("stash_key", "") or "").strip() else "missing",
+                                           "set" if (st.get("tpdb_key", "") or "").strip() else "missing"),
+        "settings: " + json.dumps({k: st.get(k, DEFAULT_VALUES[k]) for k in DEFAULT_VALUES}, ensure_ascii=False),
+        "file names masked: %s" % ("yes" if st.get("log_mask", False) else "no"),
+        "---- events ----",
+    ]
+    text = "\n".join(head + _L) + "\n"
+    return text[-LOG_BYTES:]
+
+
+def _save_log(host):
+    if not _L:
+        host.set_status("The log is empty: run a scan first")
+        return
+    text = _log_text(host).encode("utf-8")
+    host.set_status("Saving log...")
+
+    def work():
+        from api.github import repo_files
+        name = "video-namer-%s.txt" % time.strftime("%Y%m%d-%H%M%S", time.gmtime())
+        repo_files.replace_file("config", "lab-logs/" + name, text, "video namer log: " + name)
+        repo_files.replace_file("config", "lab-logs/video-namer-latest.txt", text, "video namer log (latest)")
+        return name
+
+    def done(res, err):
+        if err is not None:
+            host.set_status("Could not save the log: %s" % str(err)[:80])
+            return
+        host.set_status("Log saved: config/lab-logs/%s (and video-namer-latest.txt)" % res)
+
+    host.background(work, done=done)
 
 
 def _mode_flags(host, mode):
@@ -124,10 +226,13 @@ def _summary(host):
     if mode not in [v for _, v in MODES]:
         mode = DEFAULT_MODE
     preset = host.store.get("preset", PRESETS[0][1])
-    return "Mode: %s\nName: %s\nSpeed: %s | Subfolders: %s" % (
+    s = "Mode: %s\nName: %s\nSpeed: %s | Subfolders: %s" % (
         _label(MODES, mode), _label(PRESETS, preset, PRESETS[0][0]),
         host.store.get("workers", DEFAULT_WORKERS) or DEFAULT_WORKERS,
         "yes" if host.store.get("recursive", False) else "no")
+    if host.store.get("dry_run", False):
+        s += "\nDRY RUN is ON (nothing will be renamed or moved)"
+    return s
 
 
 # ---------------------------------------------------------------- UI
@@ -180,6 +285,12 @@ def build(host):
         _save_folder()
         n = int(host.store.get("workers", DEFAULT_WORKERS) or DEFAULT_WORKERS)
         recursive = bool(host.store.get("recursive", False))
+        dry = bool(host.store.get("dry_run", False))
+        del _L[:]
+        _log("=== scan started ===")
+        _log("folder=%s mode=%s flags=%s template=%s workers=%s recursive=%s dry_run=%s"
+             % (_nm(host, f), mode, fl, t, n, recursive, dry))
+        t0 = time.time()
         host.set_status("Starting...")
 
         def work():
@@ -188,16 +299,23 @@ def build(host):
 
         def done(result, error):
             if error:
+                try:
+                    tb = "".join(traceback.format_exception(type(error), error, error.__traceback__))
+                except Exception:
+                    tb = str(error)
+                _log("scan FAILED: %s" % tb[-1500:])
                 host.set_status("Failed: %s" % str(error)[:200])
                 return
             _S["items"] = result
+            _S["dry"] = dry
+            _S["stats"] = {"seconds": time.time() - t0, "mode": _label(MODES, mode)}
             host.set_status("Done: %d video(s)" % len(result))
             host.show(review)
 
         host.background(work, done=done)
 
     host.button("Scan folder", go)
-    host.button("Settings", open_settings)
+    host.row([("Settings", open_settings), ("Save log to repo", lambda: _save_log(host))])
     last = host.store.get("undo") or {}
     if last.get("moves"):
         host.button("Undo last batch (%d file(s))" % len(last["moves"]), lambda: _undo(host))
@@ -206,6 +324,13 @@ def build(host):
 
 def settings(host, change_key=False, change_tpdb=False):
     host.title("Settings")
+    host.status()
+
+    host.text("Profiles (saved sets of the options below):")
+    profs = _all_profiles(host)
+    names = list(BUILTIN_PROFILES) + sorted(n for n in profs if n not in BUILTIN_PROFILES)
+    prof = host.dropdown([(n, n) for n in names], default=names[0], title="Profile")
+    pname = host.input("New profile name")
 
     host.text("Scan mode:")
     stored_mode = host.store.get("mode", DEFAULT_MODE)
@@ -245,6 +370,11 @@ def settings(host, change_key=False, change_tpdb=False):
     host.text("Text search by file name for the rest (more requests, less certain):")
     text_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("use_text", False)))
 
+    host.text("Dry run (report only: Apply and Move buttons change nothing, they just tell what they would do):")
+    dry_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("dry_run", False)))
+    host.text("Mask file names in the saved log (short hash instead of the name; the repo may be public):")
+    mask_opt = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("log_mask", False)))
+
     host.text("API keys:")
     saved_key = (host.store.get("stash_key", "") or "").strip()
     key = None
@@ -261,6 +391,12 @@ def settings(host, change_key=False, change_tpdb=False):
     else:
         tkey = host.input("ThePornDB API key (only needed for ThePornDB modes)")
 
+    def _save_keys():
+        if key is not None and (key.text or "").strip():
+            host.store.set("stash_key", key.text.strip())
+        if tkey is not None and (tkey.text or "").strip():
+            host.store.set("tpdb_key", tkey.text.strip())
+
     def _save_form():
         host.store.set("mode", mode.value)
         host.store.set("preset", preset.value)
@@ -271,12 +407,53 @@ def settings(host, change_key=False, change_tpdb=False):
         host.store.set("use_meta", bool(meta_opt.value))
         host.store.set("use_tpdb", bool(tpdb_opt.value))
         host.store.set("use_text", bool(text_opt.value))
-        if key is not None and (key.text or "").strip():
-            host.store.set("stash_key", key.text.strip())
-        if tkey is not None and (tkey.text or "").strip():
-            host.store.set("tpdb_key", tkey.text.strip())
+        host.store.set("dry_run", bool(dry_opt.value))
+        host.store.set("log_mask", bool(mask_opt.value))
+        _save_keys()
 
+    def load_prof():
+        p = _all_profiles(host).get(prof.value)
+        if not p:
+            return
+        _save_keys()
+        vals = dict(DEFAULT_VALUES)
+        vals.update({k: v for k, v in p.items() if k in PROFILE_KEYS})
+        _apply_values(host, vals, PROFILE_KEYS)
+        host.replace(settings, change_key, change_tpdb)
+
+    def save_prof():
+        name = (pname.text or "").strip()[:40]
+        if not name:
+            host.set_status("Type a profile name first")
+            return
+        if name in BUILTIN_PROFILES:
+            host.set_status("That name is built-in, choose another")
+            return
+        _save_form()
+        saved = dict(host.store.get("profiles", {}) or {})
+        saved[name] = {k: host.store.get(k, DEFAULT_VALUES[k]) for k in PROFILE_KEYS}
+        host.store.set("profiles", saved)
+        host.replace(settings, change_key, change_tpdb)
+
+    def del_prof():
+        if prof.value in BUILTIN_PROFILES:
+            host.set_status("Built-in profiles cannot be deleted")
+            return
+        saved = dict(host.store.get("profiles", {}) or {})
+        saved.pop(prof.value, None)
+        host.store.set("profiles", saved)
+        _save_keys()
+        host.replace(settings, change_key, change_tpdb)
+
+    def reset():
+        _save_keys()
+        _apply_values(host, DEFAULT_VALUES, list(DEFAULT_VALUES))
+        host.replace(settings, change_key, change_tpdb)
+
+    host.row([("Load profile", load_prof), ("Delete profile", del_prof)])
+    host.button("Save current settings as profile", save_prof)
     host.button("Save", lambda: (_save_form(), host.back()))
+    host.button("Reset to defaults", reset)
     host.back_button("Back")
 
 
@@ -343,8 +520,16 @@ def review(host):
     texts = [i for i in items if _is_text(i)]
     rest = [i for i in items if not i.get("new")]
     dups = [i for i in items if i.get("dup_of")]
-    host.title("Review (%d found, %d not found, %d ThePornDB, %d metadata, %d text search, %d duplicate)"
-               % (len(stash), len(rest), len(tpdbs), len(metas), len(texts), len(dups)))
+    st = _S.get("stats") or {}
+    tot = len(items) or 1
+    err_n = sum(1 for i in rest if i.get("error"))
+    nf_n = len(rest) - err_n
+    host.title("Review - %d video(s)%s" % (len(items), " - DRY RUN" if _S.get("dry") else ""))
+    host.text("Mode: %s | scanned in %s\nStashDB %d (%d%%) | ThePornDB %d | metadata %d | text search %d\n"
+              "Not found %d (%d%%) | errors %d | duplicates %d%s"
+              % (st.get("mode", "?"), _fmt_secs(st.get("seconds", 0)), len(stash), 100 * len(stash) // tot,
+                 len(tpdbs), len(metas), len(texts), nf_n, 100 * nf_n // tot, err_n, len(dups),
+                 "\nDRY RUN: Apply and Move buttons only report, nothing changes." if _S.get("dry") else ""))
     host.text("Choose Skip for any you do not want. Applied files are renamed and moved to the '%s' folder; "
               "after Apply, not found files are moved to '%s' by themselves (files with an error stay). "
               "Duplicates only move when you press Move duplicates." % (OUT_DIR, NF_DIR))
@@ -396,6 +581,13 @@ def review(host):
     def apply_all():
         todo = [it for it, ch in rows if ch.value == "Rename" and it.get("new")]
         skip_meta = skipped_meta()
+        if _S.get("dry"):
+            nf_n2 = sum(1 for it in items if _auto_nf(it, skip_meta))
+            for it in todo:
+                _log("DRY RUN would rename: %s -> %s" % (_nm(host, it["old"]), _nm(host, it["new"])))
+            _log("DRY RUN apply: would rename %d, move %d to '%s'" % (len(todo), nf_n2, NF_DIR))
+            host.set_status("DRY RUN: would rename %d, move %d to '%s' (nothing changed)" % (len(todo), nf_n2, NF_DIR))
+            return
         moves, errs = [], []
         for it in todo:
             try:
@@ -407,6 +599,7 @@ def review(host):
                 it["new"] = None
             except Exception as e:
                 errs.append("%s: %s" % (it["old"], str(e)[:80]))
+                _log("apply error: %s: %s" % (_nm(host, it["old"]), _errtxt(host, e)))
         renamed = len(moves)
         nf = 0
         for it in items:
@@ -419,11 +612,17 @@ def review(host):
                 nf += 1
             except Exception as e:
                 errs.append("%s: %s" % (it["old"], str(e)[:80]))
+                _log("apply error: %s: %s" % (_nm(host, it["old"]), _errtxt(host, e)))
         _log_batch(host, moves)
         host.set_status("Renamed %d, not-found moved %d, failed %d%s"
                         % (renamed, nf, len(errs), (" | " + errs[0]) if errs else ""))
 
     def move_group(pick, folder_name):
+        if _S.get("dry"):
+            n = sum(1 for it in items if pick(it) and not it.get("moved") and os.path.exists(it["path"]))
+            _log("DRY RUN: would move %d to '%s'" % (n, folder_name))
+            host.set_status("DRY RUN: would move %d to '%s' (nothing changed)" % (n, folder_name))
+            return
         moves, errs = [], []
         for it in items:
             if not pick(it) or it.get("moved") or not os.path.exists(it["path"]):
@@ -434,6 +633,7 @@ def review(host):
                 moves.append([src, dst])
             except Exception as e:
                 errs.append(str(e)[:80])
+                _log("move error: %s" % _errtxt(host, e))
         _log_batch(host, moves)
         host.set_status("Moved %d to '%s', failed %d%s" % (len(moves), folder_name, len(errs),
                                                             (" | " + errs[0]) if errs else ""))
@@ -452,7 +652,7 @@ def review(host):
 
     host.row([("Apply selected", apply_all), ("Copy list", copy_list)])
     host.row([("Move not-found", move_nf), ("Move duplicates", move_dups)])
-    host.button("Undo last batch", lambda: _undo(host))
+    host.row([("Undo last batch", lambda: _undo(host)), ("Save log to repo", lambda: _save_log(host))])
     host.back_button("Back")
 
 
@@ -467,6 +667,9 @@ def _log_batch(host, moves):
     """Remember the last batch of moves so Undo can put the files back."""
     if not moves:
         return
+    for s_, d_ in moves:
+        _log("move: %s -> %s/%s" % (_nm(host, os.path.basename(s_)), os.path.basename(os.path.dirname(d_)),
+                                    _nm(host, os.path.basename(d_))))
     try:
         host.store.set("undo", {"moves": moves})
     except Exception:
@@ -500,6 +703,7 @@ def _undo(host):
             if it.get("path") == dst:
                 it["path"] = src
                 it["moved"] = False
+    _log("undo: restored %d, failed %d" % (back, len(errs)))
     host.set_status("Restored %d, failed %d%s" % (back, len(errs), (" | " + errs[0]) if errs else ""))
 
 
@@ -530,6 +734,9 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
     ocache = host.store.get("oshash_cache", {}) or {}
     lock = threading.Lock()
     total = len(files)
+    t_start = time.time()
+    _log("scan: %d video(s) found; recursive=%s workers=%s hash=%s metadata=%s tpdb=%s text=%s"
+         % (total, recursive, workers, hash_on, use_meta, bool(tpdb_key), use_text))
 
     def ckey(fp):
         return "%s|%d|%d" % (fp, os.path.getsize(fp), int(os.path.getmtime(fp)))
@@ -568,6 +775,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
     except Exception:
         pass
 
+    _log("oshash: %d/%d hashed (%.1fs)" % (len(oshashes), total, time.time() - t_start))
     scenes = {}
     op = list(oshashes.items())
     try:
@@ -581,8 +789,10 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
     except RuntimeError as e:
         if "rejected the API key" in str(e):
             raise
+        _log("oshash lookup failed: %s" % str(e)[:300])
         _say(host, "oshash lookup failed, using phash for all files")
 
+    _log("StashDB oshash: %d/%d found (%.1fs)" % (len(scenes), len(oshashes), time.time() - t_start))
     # step 1b: quality/duration from the file, only when the name uses them (not-found files are probed in step 2)
     infos = {}
     if _uses(tpl, "quality") or _uses(tpl, "duration"):
@@ -609,6 +819,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
     # step 2: phash only for files StashDB did not know by oshash
     todo = [fp for fp in files if fp not in scenes] if hash_on else []
     hashes, metas, errors, durs = {}, {}, {}, {}
+    _log("phash needed for %d file(s)" % len(todo))
     if todo:
         runner = _ffmpeg()
         base = os.path.join(os.path.dirname(runner[-1]), "frames")
@@ -634,6 +845,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
                         cache[ck] = h
             except Exception as e:
                 err = str(e)[:100]
+                _log("phash/probe error: %s: %s" % (_nm(host, os.path.basename(fp)), _errtxt(host, e)))
             finally:
                 shutil.rmtree(tmp, ignore_errors=True)
             with lock:
@@ -664,6 +876,8 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
                 if found:
                     scenes[fp] = found[0]
 
+    _log("after phash: %d scene(s) found, %d hashed, %d error(s) (%.1fs)"
+         % (len(scenes), len(hashes), len(errors), time.time() - t_start))
     # optional second source: ThePornDB (hash lookup), only for files StashDB did not know
     tpdb = {}
     if tpdb_key:
@@ -678,6 +892,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
                     _say(host, "ThePornDB rejected the API key, source skipped")
                     break
                 tfails += 1
+                _log("ThePornDB error: %s" % str(e)[:200])
                 if tfails >= 5 and not tpdb:
                     _say(host, "ThePornDB keeps failing, source skipped")
                     break
@@ -686,6 +901,8 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
                 tpdb[fp] = sc
             time.sleep(TPDB_PAUSE)
 
+    if tpdb_key:
+        _log("ThePornDB: %d found" % len(tpdb))
     # phash already cached for oshash-found files helps duplicate detection (never computed just for it)
     for fp in files:
         if fp not in hashes and cks.get(fp) and cache.get(cks[fp]):
@@ -709,6 +926,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
                 if "rejected the API key" in str(e):
                     raise
                 found, text_errs = None, text_errs + 1
+                _log("text search error: %s" % str(e)[:200])
                 if text_errs >= 5 and not texts:
                     _say(host, "Text search keeps failing, skipping it")
                     break
@@ -716,6 +934,8 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
                 texts[fp] = found
             time.sleep(TEXT_PAUSE)
 
+    if use_text:
+        _log("text search: %d found, %d error(s)" % (len(texts), text_errs))
     outdir = os.path.join(folder, OUT_DIR)
     dups = _find_dups(hashes, oshashes)
     items, used = [], set()
@@ -749,6 +969,14 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_
         elif fp in errors:
             it["error"] = errors[fp]
         items.append(it)
+        _log("file: %s | oshash=%s phash=%s | %s | %s%s" % (
+            _nm(host, it["rel"]), oshashes.get(fp), hashes.get(fp),
+            it.get("src") or ("ERROR: " + str(it.get("error")) if it.get("error") else "not found"),
+            _nm(host, it["new"]) if it.get("new") else "-",
+            " | score %.2f" % it["score"] if it.get("score") is not None else ""))
+    _log("scan done in %.1fs: %d video(s), %d named, %d not named"
+         % (time.time() - t_start, len(items), sum(1 for i in items if i.get("new")),
+            sum(1 for i in items if not i.get("new"))))
     return items
 
 
