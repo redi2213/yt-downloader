@@ -1280,6 +1280,15 @@ def _tpdb_get(key, h, algo):
     hdr = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": "yt-bridge-lab/1.0"}
     for attempt in range(3):
         try:
+            try:
+                import requests
+            except ImportError:
+                requests = None
+            if requests is not None:
+                rr = requests.get(url, headers=hdr, timeout=40)
+                if rr.status_code >= 400:
+                    raise urllib.error.HTTPError(url, rr.status_code, "", rr.headers, None)
+                return rr.json() or {}
             with urllib.request.urlopen(urllib.request.Request(url, headers=hdr), timeout=40) as resp:
                 return json.loads(resp.read().decode()) or {}
         except urllib.error.HTTPError as e:
@@ -1433,13 +1442,16 @@ def _phash(runner, fp, tmp, dur, n=25):
         raise RuntimeError("no duration")
     offset, step = 0.05 * dur, 0.9 * dur / n
     got = 0
+    last_err = ""
     for i in range(n):
         out = os.path.join(tmp, "f%02d.png" % i)
-        _run(runner + ["-v", "error", "-ss", "%.3f" % (offset + i * step), "-i", fp, "-frames:v", "1",
-                       "-vf", "scale=160:-2", "-y", out], 60)
+        _rc, _o, _er = _run(runner + ["-v", "error", "-ss", "%.3f" % (offset + i * step), "-i", fp, "-frames:v", "1",
+                                      "-vf", "scale=160:-2", "-y", out], 60)
+        if not os.path.exists(out) and _er:
+            last_err = _er.decode("utf-8", "replace").strip()[-120:]
         got += os.path.exists(out)
     if got < n:
-        raise RuntimeError("only %d/%d frames" % (got, n))
+        raise RuntimeError("only %d/%d frames%s" % (got, n, (" | ffmpeg: " + last_err.replace("\n", " ")) if last_err else ""))
     rc, raw, err = _run(runner + ["-v", "error", "-start_number", "0", "-i", os.path.join(tmp, "f%02d.png"),
                                   "-vf", "tile=5x5,scale=64:64:flags=bilinear,format=gray", "-frames:v", "1",
                                   "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"], 60)
