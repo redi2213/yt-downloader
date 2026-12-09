@@ -1,8 +1,11 @@
 """Lab: Video namer. Folder of videos -> Stash-style perceptual hash (5x5 sprite, DCT phash) -> StashDB
-lookup (+ title in the file metadata as a second source) -> list "old name -> new name" that you confirm.
+lookup -> list "old name -> new name" that you confirm. Optional second source: the title inside the file
+metadata (shown in its own section at the end of Review, default Skip).
 Also: optional subfolders, duplicate detection (same phash), Move not-found / Move duplicates buttons, Undo.
-Confirmed files are renamed AND moved into a "rename" sub-folder of the scanned folder, so you can see which
-ones were found. Not found = unchanged. All texts are English on purpose (Termux breaks Persian).
+Confirmed files are renamed AND moved into a "rename" sub-folder of the scanned folder. After Apply, files that
+are not found are moved to "not-found" automatically (errors stay, duplicates only move with their button).
+Custom preset: pick up to 5 parts (studio, date, year, title, performers) in any order + a separator.
+All texts are English on purpose (Termux breaks Persian).
 Needs an arm64 static ffmpeg at Download/ffmpeg (run via linker64 from a private copy)."""
 import json
 import math
@@ -23,6 +26,7 @@ DUP_DIR = "duplicates"
 SKIP_DIRS = (OUT_DIR, NF_DIR, DUP_DIR)
 DUP_DISTANCE = 2
 DEFAULT_WORKERS = 3
+MAX_WORKERS = 6
 PRESETS = [
     ("Performers - Title (Date)", "{performers} - {title} ({date})"),
     ("Studio - Performers - Title", "{studio} - {performers} - {title}"),
@@ -30,17 +34,25 @@ PRESETS = [
     ("Date - Studio - Title", "{date} - {studio} - {title}"),
     ("Performers - Title", "{performers} - {title}"),
     ("Title only", "{title}"),
-    ("Custom (box below)", "custom"),
+    ("Custom (parts below)", "custom"),
 ]
+FIELDS = ("studio", "date", "year", "title", "performers")
+SLOT_COUNT = 5
+SLOT_OPTS = [("(none)", "none"), ("Studio", "studio"), ("Date", "date"), ("Year", "year"),
+             ("Title", "title"), ("Performers", "performers")]
+DEFAULT_SLOTS = ["performers", "title", "date", "none", "none"]
+SEPARATORS = [("Space - Space ( - )", " - "), ("Space", " "), ("Underscore (_)", "_"), ("Dot (.)", "."),
+              ("Dash (-)", "-"), ("Comma + space (, )", ", ")]
+DEFAULT_SEP = " - "
 _S = {"items": [], "rows": [], "runner": None}
 
 
 # ---------------------------------------------------------------- UI
 def build(host, change_key=False):
     host.title("Video namer")
-    host.text("Reads every video in a folder, makes a Stash-style phash, asks StashDB (and also reads the title "
-              "inside the file metadata) and shows old -> new names. Nothing is renamed until you confirm; "
-              "confirmed files are moved to a '%s' sub-folder." % OUT_DIR)
+    host.text("Reads every video in a folder, makes a Stash-style phash, asks StashDB and shows old -> new "
+              "names. Nothing is renamed until you confirm; confirmed files are moved to a '%s' sub-folder. "
+              "Not found files go to '%s' after Apply." % (OUT_DIR, NF_DIR))
     saved_key = (host.store.get("stash_key", "") or "").strip()
 
     folder = host.input("Folder path")
@@ -64,23 +76,35 @@ def build(host, change_key=False):
     if stored_preset not in [v for _, v in PRESETS]:
         stored_preset = PRESETS[0][1]
     preset = host.dropdown(PRESETS, default=stored_preset, title="Name preset")
-    host.text("Placeholders: {performers} {title} {studio} {date} {year}")
-    tpl = host.input("Custom template (used only for the Custom preset)")
-    _fill(tpl, host.store.get("template", DEFAULT_TEMPLATE))
+    host.text("Custom preset only: choose the parts in the order you want, then the separator. "
+              "Parts left on (none) are skipped.")
+    saved_slots = host.store.get("slots") or DEFAULT_SLOTS
+    slots = []
+    for i in range(SLOT_COUNT):
+        d = saved_slots[i] if i < len(saved_slots) else "none"
+        slots.append(host.dropdown(SLOT_OPTS, default=d if d in FIELDS else "none", title="Part %d" % (i + 1)))
+    saved_sep = host.store.get("sep", DEFAULT_SEP)
+    if saved_sep not in [v for _, v in SEPARATORS]:
+        saved_sep = DEFAULT_SEP
+    sep = host.dropdown(SEPARATORS, default=saved_sep, title="Separator")
 
     host.text("Speed (parallel videos; lower it if the phone gets hot):")
-    wk = host.choice([("1", 1), ("2", 2), ("3", 3), ("4", 4)],
+    wk = host.choice([(str(n), n) for n in range(1, MAX_WORKERS + 1)],
                      default=int(host.store.get("workers", DEFAULT_WORKERS) or DEFAULT_WORKERS))
     host.text("Include subfolders:")
     rec = host.choice([("No", False), ("Yes", True)], default=bool(host.store.get("recursive", False)))
+    host.text("Scan file metadata (title tag) as a second source:")
+    meta_opt = host.choice([("Yes", True), ("No", False)], default=bool(host.store.get("use_meta", True)))
     host.status()
 
     def _save_form():
         host.store.set("folder", (folder.text or "").strip())
         host.store.set("preset", preset.value)
-        host.store.set("template", (tpl.text or "").strip() or DEFAULT_TEMPLATE)
+        host.store.set("slots", [s.value for s in slots])
+        host.store.set("sep", sep.value)
         host.store.set("workers", wk.value)
         host.store.set("recursive", bool(rec.value))
+        host.store.set("use_meta", bool(meta_opt.value))
 
     def go():
         f = (folder.text or "").strip()
@@ -93,17 +117,22 @@ def build(host, change_key=False):
             host.set_status("Enter the StashDB API key")
             return
         if preset.value == "custom":
-            t = (tpl.text or "").strip() or DEFAULT_TEMPLATE
+            fields = _pick_fields([s.value for s in slots])
+            if not fields:
+                host.set_status("Custom: choose at least one part")
+                return
+            t = {"fields": fields, "sep": sep.value}
         else:
             t = preset.value
         _save_form()
         host.store.set("stash_key", k)
         n = int(wk.value)
         recursive = bool(rec.value)
+        use_meta = bool(meta_opt.value)
         host.set_status("Starting...")
 
         def work():
-            return _scan(host, f, k, t, n, recursive)
+            return _scan(host, f, k, t, n, recursive, use_meta)
 
         def done(result, error):
             if error:
@@ -120,6 +149,15 @@ def build(host, change_key=False):
     if last.get("moves"):
         host.button("Undo last batch (%d file(s))" % len(last["moves"]), lambda: _undo(host))
     host.back_button("Back")
+
+
+def _pick_fields(values):
+    """Chosen parts in order, without (none) and without repeats."""
+    out = []
+    for v in values:
+        if v in FIELDS and v not in out:
+            out.append(v)
+    return out
 
 
 def browse(host, path):
@@ -152,16 +190,24 @@ def browse(host, path):
     host.back_button("Back")
 
 
+def _is_meta(it):
+    return bool(it.get("new")) and it.get("src") == "metadata"
+
+
 def review(host):
     items = _S["items"]
-    ok = [i for i in items if i.get("new")]
+    stash = [i for i in items if i.get("new") and not _is_meta(i)]
+    metas = [i for i in items if _is_meta(i)]
+    rest = [i for i in items if not i.get("new")]
     dups = [i for i in items if i.get("dup_of")]
-    host.title("Review (%d found, %d not found, %d duplicate)" % (len(ok), len(items) - len(ok), len(dups)))
-    host.text("Choose Skip for any you do not want. Applied files are renamed and moved to the '%s' folder. "
-              "[metadata] names default to Skip: check them first. Not found files stay unchanged until you "
-              "press a Move button." % OUT_DIR)
+    host.title("Review (%d found, %d not found, %d metadata, %d duplicate)"
+               % (len(stash), len(rest), len(metas), len(dups)))
+    host.text("Choose Skip for any you do not want. Applied files are renamed and moved to the '%s' folder; "
+              "after Apply, not found files are moved to '%s' by themselves (files with an error stay). "
+              "Duplicates only move when you press Move duplicates." % (OUT_DIR, NF_DIR))
     rows = []
-    for it in items:
+
+    def show_row(it):
         rel = it.get("rel") or it["old"]
         dup = "\n[duplicate of %s]" % it["dup_of"] if it.get("dup_of") else ""
         if it.get("new"):
@@ -173,12 +219,27 @@ def review(host):
         elif it.get("error"):
             host.text("ERROR (unchanged): %s\n%s%s" % (rel, it["error"], dup))
         else:
-            host.text("NOT FOUND (unchanged): %s%s" % (rel, dup))
+            host.text("NOT FOUND: %s%s" % (rel, dup))
+
+    for it in stash:
+        show_row(it)
+    for it in rest:
+        show_row(it)
+    if metas:
+        host.text("---- Metadata suggestions (not in StashDB) ----\n"
+                  "Names from the title tag inside the file. Default Skip: check them first. "
+                  "A metadata file left on Skip counts as not found.")
+        for it in metas:
+            show_row(it)
     _S["rows"] = rows
     host.status()
 
+    def skipped_meta():
+        return {id(it) for it, ch in rows if _is_meta(it) and ch.value != "Rename"}
+
     def apply_all():
         todo = [it for it, ch in rows if ch.value == "Rename" and it.get("new")]
+        skip_meta = skipped_meta()
         moves, errs = [], []
         for it in todo:
             try:
@@ -190,9 +251,21 @@ def review(host):
                 it["new"] = None
             except Exception as e:
                 errs.append("%s: %s" % (it["old"], str(e)[:80]))
+        renamed = len(moves)
+        nf = 0
+        for it in items:
+            if not _auto_nf(it, skip_meta):
+                continue
+            try:
+                src = it["path"]
+                dst = _move_unique(it, NF_DIR)
+                moves.append([src, dst])
+                nf += 1
+            except Exception as e:
+                errs.append("%s: %s" % (it["old"], str(e)[:80]))
         _log_batch(host, moves)
-        host.set_status("Moved %d to '%s', failed %d%s" % (len(moves), OUT_DIR, len(errs),
-                                                            (" | " + errs[0]) if errs else ""))
+        host.set_status("Renamed %d, not-found moved %d, failed %d%s"
+                        % (renamed, nf, len(errs), (" | " + errs[0]) if errs else ""))
 
     def move_group(pick, folder_name):
         moves, errs = [], []
@@ -210,12 +283,14 @@ def review(host):
                                                             (" | " + errs[0]) if errs else ""))
 
     def move_nf():
-        move_group(lambda it: not it.get("new") and not it.get("error"), NF_DIR)
+        skip_meta = skipped_meta()
+        move_group(lambda it: not it.get("error") and (not it.get("new") or id(it) in skip_meta), NF_DIR)
 
     def move_dups():
         move_group(lambda it: bool(it.get("dup_of")), DUP_DIR)
 
     def copy_list():
+        ok = stash + metas
         host.copy("\n".join("%s -> %s" % (i["old"], i["new"]) for i in ok) or "(empty)")
         host.set_status("Copied the list")
 
@@ -223,6 +298,13 @@ def review(host):
     host.row([("Move not-found", move_nf), ("Move duplicates", move_dups)])
     host.button("Undo last batch", lambda: _undo(host))
     host.back_button("Back")
+
+
+def _auto_nf(it, skip_meta):
+    """Moved to not-found automatically after Apply: not found in StashDB, still in place, no error, not a duplicate."""
+    if it.get("moved") or it.get("error") or it.get("dup_of") or not os.path.exists(it["path"]):
+        return False
+    return not it.get("new") or id(it) in skip_meta
 
 
 def _log_batch(host, moves):
@@ -284,7 +366,7 @@ def _say(host, msg):
 
 
 # ---------------------------------------------------------------- scan
-def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False):
+def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False, use_meta=True):
     runner = _ffmpeg()
     files = _list_videos(folder, recursive)
     if not files:
@@ -321,9 +403,9 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False):
         return fp, h, meta, err
 
     hashes, metas, errors = {}, {}, {}
-    with ThreadPoolExecutor(max_workers=max(1, min(int(workers or 1), 6))) as ex:
+    with ThreadPoolExecutor(max_workers=max(1, min(int(workers or 1), MAX_WORKERS))) as ex:
         for fp, h, meta, err in ex.map(one, list(enumerate(files))):
-            metas[fp] = meta or {}
+            metas[fp] = (meta or {}) if use_meta else {}
             if h:
                 hashes[fp] = h
             if err:
@@ -355,7 +437,7 @@ def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS, recursive=False):
         if fp in scenes:
             stem_base = _name(tpl, scenes[fp])
             src = "StashDB"
-        if not stem_base:
+        if not stem_base and use_meta:
             stem_base = _meta_name(metas.get(fp), old)
             src = "metadata"
         if stem_base:
@@ -456,10 +538,14 @@ def _safe(out):
 
 
 def _name(tpl, s):
+    """tpl = template string with {placeholders}, or {"fields": [...], "sep": "..."} (Custom preset: empty parts are skipped)."""
     perf = ", ".join(p["performer"]["name"] for p in (s.get("performers") or []) if p.get("performer"))
     date = s.get("release_date") or s.get("date") or ""
     vals = {"performers": perf, "title": s.get("title") or "", "studio": (s.get("studio") or {}).get("name") or "",
             "date": date, "year": date[:4]}
+    if isinstance(tpl, dict):
+        parts = [vals[f] for f in tpl.get("fields", []) if vals.get(f)]
+        return _safe(str(tpl.get("sep", DEFAULT_SEP)).join(parts))
     try:
         out = tpl.format(**vals)
     except Exception:
