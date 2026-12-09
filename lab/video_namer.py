@@ -1,51 +1,100 @@
 """Lab: Video namer. Folder of videos -> Stash-style perceptual hash (5x5 sprite, DCT phash) -> StashDB
-lookup -> list "old name -> new name" that you confirm. Not found = unchanged. All texts are English on purpose
-(Termux breaks Persian). Needs an arm64 static ffmpeg at Download/ffmpeg (run via linker64 from a private copy)."""
+lookup (+ title in the file metadata as a second source) -> list "old name -> new name" that you confirm.
+Confirmed files are renamed AND moved into a "rename" sub-folder of the scanned folder, so you can see which
+ones were found. Not found = unchanged. All texts are English on purpose (Termux breaks Persian).
+Needs an arm64 static ffmpeg at Download/ffmpeg (run via linker64 from a private copy)."""
 import json
+import math
 import os
 import re
 import shutil
 import subprocess
-import time
-import math
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 EXTS = (".mp4", ".mkv", ".avi", ".mov", ".webm", ".ts", ".m4v", ".wmv", ".flv", ".mpg", ".mpeg")
 DEFAULT_TEMPLATE = "{performers} - {title} ({date})"
 STASH_URL = "https://stashdb.org/graphql"
 DEFAULT_FOLDER = "/storage/emulated/0/Download"
+OUT_DIR = "rename"
+DEFAULT_WORKERS = 3
+PRESETS = [
+    ("Performers - Title (Date)", "{performers} - {title} ({date})"),
+    ("Studio - Performers - Title", "{studio} - {performers} - {title}"),
+    ("Studio - Title (Year)", "{studio} - {title} ({year})"),
+    ("Date - Studio - Title", "{date} - {studio} - {title}"),
+    ("Performers - Title", "{performers} - {title}"),
+    ("Title only", "{title}"),
+    ("Custom (box below)", "custom"),
+]
 _S = {"items": [], "rows": [], "runner": None}
 
 
 # ---------------------------------------------------------------- UI
-def build(host):
+def build(host, change_key=False):
     host.title("Video namer")
-    host.text("Reads every video in a folder, makes a Stash-style phash, asks StashDB and shows old -> new names. "
-              "Nothing is renamed until you confirm. Placeholders: {performers} {title} {studio} {date} {year}")
+    host.text("Reads every video in a folder, makes a Stash-style phash, asks StashDB (and also reads the title "
+              "inside the file metadata) and shows old -> new names. Nothing is renamed until you confirm; "
+              "confirmed files are moved to a '%s' sub-folder." % OUT_DIR)
+    saved_key = (host.store.get("stash_key", "") or "").strip()
+
     folder = host.input("Folder path")
-    key = host.input("StashDB API key")
-    tpl = host.input("Name template")
     _fill(folder, host.store.get("folder", DEFAULT_FOLDER))
-    _fill(key, host.store.get("stash_key", ""))
+
+    def choose():
+        _save_form()
+        host.show(browse, (folder.text or "").strip() or DEFAULT_FOLDER)
+
+    host.button("Choose folder", choose)
+
+    key = None
+    if saved_key and not change_key:
+        host.text("StashDB API key: saved (****%s)" % saved_key[-4:])
+        host.button("Change key", lambda: (_save_form(), host.replace(build, True)))
+    else:
+        key = host.input("StashDB API key (saved after the first scan)")
+
+    host.text("Name preset:")
+    stored_preset = host.store.get("preset", PRESETS[0][1])
+    if stored_preset not in [v for _, v in PRESETS]:
+        stored_preset = PRESETS[0][1]
+    preset = host.dropdown(PRESETS, default=stored_preset, title="Name preset")
+    host.text("Placeholders: {performers} {title} {studio} {date} {year}")
+    tpl = host.input("Custom template (used only for the Custom preset)")
     _fill(tpl, host.store.get("template", DEFAULT_TEMPLATE))
+
+    host.text("Speed (parallel videos; lower it if the phone gets hot):")
+    wk = host.choice([("1", 1), ("2", 2), ("3", 3), ("4", 4)],
+                     default=int(host.store.get("workers", DEFAULT_WORKERS) or DEFAULT_WORKERS))
     host.status()
+
+    def _save_form():
+        host.store.set("folder", (folder.text or "").strip())
+        host.store.set("preset", preset.value)
+        host.store.set("template", (tpl.text or "").strip() or DEFAULT_TEMPLATE)
+        host.store.set("workers", wk.value)
 
     def go():
         f = (folder.text or "").strip()
-        k = (key.text or "").strip()
-        t = (tpl.text or "").strip() or DEFAULT_TEMPLATE
+        k = (key.text or "").strip() if key is not None else ""
+        k = k or saved_key
         if not os.path.isdir(f):
             host.set_status("Folder not found")
             return
         if not k:
             host.set_status("Enter the StashDB API key")
             return
-        host.store.set("folder", f)
+        if preset.value == "custom":
+            t = (tpl.text or "").strip() or DEFAULT_TEMPLATE
+        else:
+            t = preset.value
+        _save_form()
         host.store.set("stash_key", k)
-        host.store.set("template", t)
+        n = int(wk.value)
         host.set_status("Starting...")
 
         def work():
-            return _scan(host, f, k, t)
+            return _scan(host, f, k, t, n)
 
         def done(result, error):
             if error:
@@ -61,16 +110,50 @@ def build(host):
     host.back_button("Back")
 
 
+def browse(host, path):
+    if not os.path.isdir(path):
+        path = DEFAULT_FOLDER
+    names, vids, err = [], 0, ""
+    try:
+        entries = os.listdir(path)
+        names = sorted((n for n in entries if not n.startswith(".") and os.path.isdir(os.path.join(path, n))),
+                       key=str.lower)
+        vids = sum(1 for n in entries if n.lower().endswith(EXTS))
+    except Exception as e:
+        err = "\ncannot list: %s" % str(e)[:80]
+    host.title("Choose folder")
+    host.text("%s\n%d video(s) here%s" % (path, vids, err))
+
+    def use():
+        host.store.set("folder", path)
+        host.back()
+
+    host.button("Use this folder", use)
+    parent = os.path.dirname(path.rstrip("/")) or "/"
+    host.row([("Up", lambda: host.replace(browse, parent)),
+              ("Internal", lambda: host.replace(browse, "/storage/emulated/0")),
+              ("SD / other", lambda: host.replace(browse, "/storage"))])
+    for n in names[:150]:
+        host.button(n, lambda p=os.path.join(path, n): host.replace(browse, p), height=44)
+    if len(names) > 150:
+        host.text("... %d more folders not shown" % (len(names) - 150))
+    host.back_button("Back")
+
+
 def review(host):
     items = _S["items"]
     ok = [i for i in items if i.get("new")]
     host.title("Review (%d found, %d not found)" % (len(ok), len(items) - len(ok)))
-    host.text("Choose Skip for any you do not want. Not found files are left unchanged.")
+    host.text("Choose Skip for any you do not want. Applied files are renamed and moved to the '%s' folder. "
+              "[metadata] names default to Skip: check them first. Not found files stay unchanged." % OUT_DIR)
     rows = []
     for it in items:
         if it.get("new"):
-            host.text("%s\n-> %s" % (it["old"], it["new"]))
-            rows.append((it, host.choice(["Rename", "Skip"], default="Rename")))
+            tag = it.get("src") or ""
+            same = "  (same name, will only be moved)" if it["new"] == it["old"] else ""
+            host.text("[%s] %s\n-> %s%s" % (tag, it["old"], it["new"], same))
+            rows.append((it, host.choice(["Rename", "Skip"],
+                                         default="Rename" if tag == "StashDB" else "Skip")))
         elif it.get("error"):
             host.text("ERROR (unchanged): %s\n%s" % (it["old"], it["error"]))
         else:
@@ -79,7 +162,7 @@ def review(host):
     host.status()
 
     def apply_all():
-        todo = [it for it, ch in rows if ch.value == "Rename"]
+        todo = [it for it, ch in rows if ch.value == "Rename" and it.get("new")]
         done_n, errs = 0, []
         for it in todo:
             try:
@@ -89,7 +172,8 @@ def review(host):
                 done_n += 1
             except Exception as e:
                 errs.append("%s: %s" % (it["old"], str(e)[:80]))
-        host.set_status("Renamed %d, failed %d%s" % (done_n, len(errs), (" | " + errs[0]) if errs else ""))
+        host.set_status("Moved %d to '%s', failed %d%s" % (done_n, OUT_DIR, len(errs),
+                                                            (" | " + errs[0]) if errs else ""))
 
     def copy_list():
         host.copy("\n".join("%s -> %s" % (i["old"], i["new"]) for i in ok) or "(empty)")
@@ -118,31 +202,56 @@ def _say(host, msg):
 
 
 # ---------------------------------------------------------------- scan
-def _scan(host, folder, key, tpl):
+def _scan(host, folder, key, tpl, workers=DEFAULT_WORKERS):
     runner = _ffmpeg()
-    files = sorted(os.path.join(folder, n) for n in os.listdir(folder) if n.lower().endswith(EXTS))
+    files = sorted(os.path.join(folder, n) for n in os.listdir(folder)
+                   if n.lower().endswith(EXTS) and os.path.isfile(os.path.join(folder, n)))
     if not files:
         raise RuntimeError("no videos in the folder")
     cache = host.store.get("phash_cache", {}) or {}
-    tmp = os.path.join(os.path.dirname(runner[-1]), "frames")
-    os.makedirs(tmp, exist_ok=True)
-    hashes = {}
-    errors = {}
-    for i, fp in enumerate(files, 1):
-        _say(host, "Hashing %d/%d" % (i, len(files)))
+    base = os.path.join(os.path.dirname(runner[-1]), "frames")
+    os.makedirs(base, exist_ok=True)
+    lock = threading.Lock()
+    prog = [0]
+    total = len(files)
+
+    def one(arg):
+        idx, fp = arg
+        h, meta, err = None, {}, None
+        tmp = os.path.join(base, "w%d" % idx)
         try:
+            dur, meta = _probe(runner, fp)
             ck = "%s|%d|%d" % (fp, os.path.getsize(fp), int(os.path.getmtime(fp)))
-            h = cache.get(ck)
+            with lock:
+                h = cache.get(ck)
             if not h:
-                h = _phash(runner, fp, tmp)
-                cache[ck] = h
-            hashes[fp] = h
+                os.makedirs(tmp, exist_ok=True)
+                h = _phash(runner, fp, tmp, dur)
+                with lock:
+                    cache[ck] = h
         except Exception as e:
-            errors[fp] = str(e)[:100]
+            err = str(e)[:100]
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        with lock:
+            prog[0] += 1
+            n = prog[0]
+        _say(host, "Hashing %d/%d" % (n, total))
+        return fp, h, meta, err
+
+    hashes, metas, errors = {}, {}, {}
+    with ThreadPoolExecutor(max_workers=max(1, min(int(workers or 1), 6))) as ex:
+        for fp, h, meta, err in ex.map(one, list(enumerate(files))):
+            metas[fp] = meta or {}
+            if h:
+                hashes[fp] = h
+            if err:
+                errors[fp] = err
     try:
         host.store.set("phash_cache", cache)
     except Exception:
         pass
+
     scenes = {}
     hp = list(hashes.items())
     for s in range(0, len(hp), 40):
@@ -152,38 +261,58 @@ def _scan(host, folder, key, tpl):
         for (fp, _), found in zip(chunk, res):
             if found:
                 scenes[fp] = found[0]
-    items = []
-    used = set()
+
+    outdir = os.path.join(folder, OUT_DIR)
+    items, used = [], set()
     for fp in files:
         old = os.path.basename(fp)
         it = {"path": fp, "old": old, "new": None}
-        if fp in errors:
+        stem_base, src = None, None
+        if fp in scenes:
+            stem_base = _name(tpl, scenes[fp])
+            src = "StashDB"
+        if not stem_base:
+            stem_base = _meta_name(metas.get(fp), old)
+            src = "metadata"
+        if stem_base:
+            ext = os.path.splitext(old)[1]
+            new, n = stem_base + ext, 2
+            while _clash(new, old, folder, outdir, used):
+                new = "%s (%d)%s" % (stem_base, n, ext)
+                n += 1
+            used.add(new)
+            it["new"], it["src"] = new, src
+        elif fp in errors:
             it["error"] = errors[fp]
-        elif fp in scenes:
-            base = _name(tpl, scenes[fp])
-            if base:
-                ext = os.path.splitext(old)[1]
-                new = base + ext
-                n = 2
-                while (os.path.exists(os.path.join(folder, new)) and new != old) or new in used:
-                    new = "%s (%d)%s" % (base, n, ext)
-                    n += 1
-                used.add(new)
-                if new != old:
-                    it["new"] = new
         items.append(it)
     return items
 
 
+def _clash(new, old, folder, outdir, used):
+    if new in used or os.path.exists(os.path.join(outdir, new)):
+        return True
+    return new != old and os.path.exists(os.path.join(folder, new))
+
+
 def _rename(it):
-    dst = os.path.join(os.path.dirname(it["path"]), it["new"])
+    outdir = os.path.join(os.path.dirname(it["path"]), OUT_DIR)
+    os.makedirs(outdir, exist_ok=True)
+    dst = os.path.join(outdir, it["new"])
     if os.path.exists(dst):
         raise RuntimeError("target exists")
-    os.rename(it["path"], dst)
+    shutil.move(it["path"], dst)
+    it["path"] = dst
     return dst
 
 
 # ---------------------------------------------------------------- name
+def _safe(out):
+    out = re.sub(r"\(\s*\)|\[\s*\]", "", out)
+    out = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "", out)
+    out = re.sub(r"\s{2,}", " ", out).strip(" -_,.")
+    return out[:180].strip() or None
+
+
 def _name(tpl, s):
     perf = ", ".join(p["performer"]["name"] for p in (s.get("performers") or []) if p.get("performer"))
     date = s.get("release_date") or s.get("date") or ""
@@ -193,10 +322,27 @@ def _name(tpl, s):
         out = tpl.format(**vals)
     except Exception:
         out = DEFAULT_TEMPLATE.format(**vals)
-    out = re.sub(r"\(\s*\)|\[\s*\]", "", out)
-    out = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "", out)
-    out = re.sub(r"\s{2,}", " ", out).strip(" -_,.")
-    return out[:180].strip() or None
+    return _safe(out)
+
+
+_GENERIC = re.compile(r"^(untitled|video|movie|clip|title|unknown|track\s*\d*|vid[ _-]?\d*|\d+|new video)$", re.I)
+
+
+def _meta_name(meta, old):
+    """A usable name from file metadata (title, plus artist when it is not already in the title)."""
+    if not meta:
+        return None
+    title = (meta.get("title") or "").strip()
+    if not title or len(title) < 3 or _GENERIC.match(title) or re.search(r"https?://|www\.", title, re.I):
+        return None
+    artist = (meta.get("artist") or meta.get("album_artist") or "").strip()
+    name = title
+    if artist and artist.lower() not in title.lower() and not re.search(r"https?://|www\.", artist, re.I):
+        name = "%s - %s" % (artist, title)
+    name = _safe(name)
+    if not name or name.lower() == os.path.splitext(old)[0].lower():
+        return None
+    return name
 
 
 # ---------------------------------------------------------------- StashDB
@@ -272,21 +418,30 @@ def _ffmpeg():
     raise RuntimeError("ffmpeg does not run from the app folder")
 
 
-def _duration(runner, fp):
-    _, _, err = _run(runner + ["-hide_banner", "-i", fp], 40)
+def _parse_meta(text):
+    """ffmetadata output -> {key(lower): value} of the file-level tags only."""
+    meta = {}
+    for ln in text.splitlines()[1:]:
+        if ln.startswith("["):
+            break
+        if "=" not in ln or ln.startswith((";", "#")):
+            continue
+        k, v = ln.split("=", 1)
+        meta[k.strip().lower()] = re.sub(r"\\(.)", r"\1", v).strip()
+    return meta
+
+
+def _probe(runner, fp):
+    """One ffmpeg call: (duration seconds, file metadata dict)."""
+    _, out, err = _run(runner + ["-hide_banner", "-i", fp, "-f", "ffmetadata", "-"], 60)
     m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", err.decode("utf-8", "replace"))
-    if not m:
-        return 0.0
-    return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
+    dur = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
+    return dur, _parse_meta(out.decode("utf-8", "replace"))
 
 
-def _phash(runner, fp, tmp, n=25):
-    dur = _duration(runner, fp)
+def _phash(runner, fp, tmp, dur, n=25):
     if dur <= 0:
         raise RuntimeError("no duration")
-    for f in os.listdir(tmp):
-        if f.startswith("f"):
-            os.remove(os.path.join(tmp, f))
     offset, step = 0.05 * dur, 0.9 * dur / n
     got = 0
     for i in range(n):
@@ -299,9 +454,6 @@ def _phash(runner, fp, tmp, n=25):
     rc, raw, err = _run(runner + ["-v", "error", "-start_number", "0", "-i", os.path.join(tmp, "f%02d.png"),
                                   "-vf", "tile=5x5,scale=64:64:flags=bilinear,format=gray", "-frames:v", "1",
                                   "-f", "rawvideo", "-pix_fmt", "gray", "pipe:1"], 60)
-    for f in os.listdir(tmp):
-        if f.startswith("f"):
-            os.remove(os.path.join(tmp, f))
     if len(raw) != 4096:
         raise RuntimeError("sprite failed")
     return _dct_hash(raw)
