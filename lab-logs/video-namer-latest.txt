@@ -1,43 +1,20 @@
 Video namer full log
-saved (UTC): 2026-12-09 21:14:30
+saved (UTC): 2026-12-09 21:17:52
 python: 3.14.2 | platform: android
 ffmpeg at /storage/emulated/0/Download/ffmpeg: yes
 keys: stashdb=set thepornDB=set
 settings: {"mode": "all", "preset": "{performers} - {title} ({date})", "slots": ["performers", "title", "studio", "quality", "none", "none", "none", "none"], "sep": " - ", "workers": 3, "recursive": true, "dry_run": false, "log_mask": false}
 file names masked: no
 ---- events ----
-00:40:11 === scan started ===
-00:40:11 folder=/storage/C4A8-23F6/Android/fast/5 mode=all flags={'stash_on': True, 'hash_on': True, 'use_meta': True, 'use_tpdb': True, 'use_text': True} template={performers} - {title} ({date}) workers=3 recursive=True dry_run=False
-00:40:11 scan: 10 video(s) found; recursive=True workers=3 hash=True metadata=True tpdb=True text=True
-00:40:12 oshash: 9/10 hashed (0.7s)
-00:40:13 StashDB oshash: 0/9 found (1.6s)
-00:40:13 phash needed for 10 file(s)
-00:41:02 phash/probe error: Sami Hayes Gets Roughly Fucked By JMac In Sydney – Full Video Details.mp4: only 0/25 frames
-00:41:28 phash/probe error: Young Cuban Trans Goddess Gets Railed by Older Man feat. Bigdanny10 – Blonde, Latina, Big Tits, Big Ass, Transgender 4K Porn xHamster.mp4: only 0/25 frames
-00:41:35 after phash: 2 scene(s) found, 8 hashed, 2 error(s) (84.0s)
-00:41:43 ThePornDB error: ThePornDB: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issue
-00:41:51 ThePornDB error: ThePornDB: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issue
-00:41:58 ThePornDB error: ThePornDB: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issue
-00:42:06 ThePornDB error: ThePornDB: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issue
-00:42:13 ThePornDB error: ThePornDB: <urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: unable to get local issue
-00:42:13 ThePornDB: 0 found
-00:42:27 text search: 0 found, 0 error(s)
-00:42:27 file: filimo/Big Booty Threesome with PAWG Kelsi Monroe and Latina Mimi Boliviana Sharing JMacs Big Dick - Free Sex Video - RedTube.mp4 | oshash=b0fea2dfbc1099fc phash=8bdbc3cece9040cd | not found | -
-00:42:27 file: filimo/CRAZY SAVAGE 4SOME, HARDCORE SEX, SQUIRTING AND STRAP ON WITH DUNCAN SAINT, CJ MILES AND EVELIN STONE - Free Sex Video - RedTube.mp4 | oshash=5354b3ef3365fc56 phash=aa3cbe0e5ac42ea3 | not found | -
-00:42:27 file: filimo/Isabelle Eleanore Teases BBC in Steamy Oral Porn Video Leak – Full Video Details.mp4 | oshash=b0ffc4a0e00140b1 phash=a8570bc5f9ff0290 | not found | -
-00:42:27 file: filimo/MOOIE TRANS SLET NEUKT 2 MILFS VOOR DE EERSTE KEER EN KRIJGT DAN TE ZIEN HOE JE ECHT MOET NEUKEN - Pornhub.com.mp4 | oshash=a882c60dfbb28cba phash=aa02617a7f1ad52b | not found | -
-00:42:27 file: filimo/Onlyfans Variety Itsol - Younggg Fit Ts Fucks 2 Old Men Free HD Porn - Bingato.mp4 | oshash=dde04e5f8e676745 phash=a4169c2fe11dbbc4 | StashDB | Big Danny, Kenny Kumshot, Variety Itsol - YOUNG FIT BLONDE TRANS HOTTIE TAG TEAMED Full Vid (2024-11-26).mp4
-00:42:27 file: filimo/Sami Hayes Gets Roughly Fucked By JMac In Sydney – Full Video Details.mp4 | oshash=None phash=None | ERROR: only 0/25 frames | -
-00:42:27 file: filimo/Transangels - Bella JOIe Can I Apply To Be Your Personal Cum Dumpster Porn Video TransDoe.com.mp4 | oshash=707921878bd80e20 phash=d03b7866e68c9a53 | StashDB | Bella Joie, Spikey Dee - Twitching N' Fucking On Cam (2024-11-20).mp4
-00:42:27 file: filimo/Young Cuban Trans Goddess Gets Railed by Older Man feat. Bigdanny10 – Blonde, Latina, Big Tits, Big Ass, Transgender 4K Porn xHamster.mp4 | oshash=43382d2775737572 phash=None | ERROR: only 0/25 frames | -
-00:42:27 file: filimo/miss cj miles and mimi boliviana were duncan saints dinner - Free Sex Video - RedTube.mp4 | oshash=586e5e85a1fccd80 phash=f2b84fc7383016bc | not found | -
-00:42:27 file: filimo/pansexual double penetration in miami with cindy too much and white rhino - Free Sex Video - RedTube.mp4 | oshash=bedd9c97892e14ce phash=b8181c3c916cdf4f | not found | -
-00:42:27 scan done in 135.4s: 10 video(s), 2 named, 8 not named
-00:44:28 move: Onlyfans Variety Itsol - Younggg Fit Ts Fucks 2 Old Men Free HD Porn - Bingato.mp4 -> rename/Big Danny, Kenny Kumshot, Variety Itsol - YOUNG FIT BLONDE TRANS HOTTIE TAG TEAMED Full Vid (2024-11-26).mp4
-00:44:28 move: Transangels - Bella JOIe Can I Apply To Be Your Personal Cum Dumpster Porn Video TransDoe.com.mp4 -> rename/Bella Joie, Spikey Dee - Twitching N' Fucking On Cam (2024-11-20).mp4
-00:44:28 move: Big Booty Threesome with PAWG Kelsi Monroe and Latina Mimi Boliviana Sharing JMacs Big Dick - Free Sex Video - RedTube.mp4 -> not-found/Big Booty Threesome with PAWG Kelsi Monroe and Latina Mimi Boliviana Sharing JMacs Big Dick - Free Sex Video - RedTube.mp4
-00:44:28 move: CRAZY SAVAGE 4SOME, HARDCORE SEX, SQUIRTING AND STRAP ON WITH DUNCAN SAINT, CJ MILES AND EVELIN STONE - Free Sex Video - RedTube.mp4 -> not-found/CRAZY SAVAGE 4SOME, HARDCORE SEX, SQUIRTING AND STRAP ON WITH DUNCAN SAINT, CJ MILES AND EVELIN STONE - Free Sex Video - RedTube.mp4
-00:44:28 move: Isabelle Eleanore Teases BBC in Steamy Oral Porn Video Leak – Full Video Details.mp4 -> not-found/Isabelle Eleanore Teases BBC in Steamy Oral Porn Video Leak – Full Video Details.mp4
-00:44:28 move: MOOIE TRANS SLET NEUKT 2 MILFS VOOR DE EERSTE KEER EN KRIJGT DAN TE ZIEN HOE JE ECHT MOET NEUKEN - Pornhub.com.mp4 -> not-found/MOOIE TRANS SLET NEUKT 2 MILFS VOOR DE EERSTE KEER EN KRIJGT DAN TE ZIEN HOE JE ECHT MOET NEUKEN - Pornhub.com.mp4
-00:44:28 move: miss cj miles and mimi boliviana were duncan saints dinner - Free Sex Video - RedTube.mp4 -> not-found/miss cj miles and mimi boliviana were duncan saints dinner - Free Sex Video - RedTube.mp4
-00:44:28 move: pansexual double penetration in miami with cindy too much and white rhino - Free Sex Video - RedTube.mp4 -> not-found/pansexual double penetration in miami with cindy too much and white rhino - Free Sex Video - RedTube.mp4
+00:47:24 === scan started ===
+00:47:24 folder=/storage/C4A8-23F6/Android/fast/5 mode=all flags={'stash_on': True, 'hash_on': True, 'use_meta': True, 'use_tpdb': True, 'use_text': True} template={performers} - {title} ({date}) workers=3 recursive=True dry_run=False
+00:47:24 scan: 1 video(s) found; recursive=True workers=3 hash=True metadata=True tpdb=True text=True
+00:47:24 oshash: 1/1 hashed (0.0s)
+00:47:25 StashDB oshash: 0/1 found (0.9s)
+00:47:25 phash needed for 1 file(s)
+00:47:36 phash/probe error: Young Cuban Trans Goddess Gets Railed by Older Man feat. Bigdanny10 – Blonde, Latina, Big Tits, Big Ass, Transgender 4K Porn xHamster.mp4: only 0/25 frames | ffmpeg: 000792a41e780] [dec:av1 @ 0xb40000792a4dc8c0] Terminating thread with return code -1145393733 (Unknown error 1145393733)
+00:47:36 after phash: 0 scene(s) found, 0 hashed, 1 error(s) (12.4s)
+00:47:38 ThePornDB: 0 found
+00:47:40 text search: 0 found, 0 error(s)
+00:47:40 file: filimo/Young Cuban Trans Goddess Gets Railed by Older Man feat. Bigdanny10 – Blonde, Latina, Big Tits, Big Ass, Transgender 4K Porn xHamster.mp4 | oshash=43382d2775737572 phash=None | ERROR: only 0/25 frames | ffmpeg: 000792a41e780] [dec:av1 @ 0xb40000792a4dc8c0] Terminating thread with ret | -
+00:47:40 scan done in 16.1s: 1 video(s), 0 named, 1 not named
