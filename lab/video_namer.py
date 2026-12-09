@@ -37,7 +37,7 @@ DEFAULT_FOLDER = "/storage/emulated/0/Download"
 OUT_DIR = "rename"
 NF_DIR = "not-found"
 DUP_DIR = "duplicates"
-SKIP_DIRS = (OUT_DIR, NF_DIR, DUP_DIR)
+SKIP_DIRS = (OUT_DIR, DUP_DIR)  # not-found is scanned again (retry); rename/duplicates are done
 DUP_DISTANCE = 2
 TEXT_PAUSE = 0.7
 TEXT_PER_PAGE = 8
@@ -607,13 +607,16 @@ def review(host):
 
     def move_group(pick, folder_name):
         if _S.get("dry"):
-            n = sum(1 for it in items if pick(it) and not it.get("moved") and os.path.exists(it["path"]))
+            n = sum(1 for it in items if pick(it) and not it.get("moved") and os.path.exists(it["path"])
+                    and os.path.basename(os.path.dirname(it["path"])) != folder_name)
             _log("DRY RUN: would move %d to '%s'" % (n, folder_name))
             host.set_status("DRY RUN: would move %d to '%s' (nothing changed)" % (n, folder_name))
             return
         moves, errs = [], []
         for it in items:
             if not pick(it) or it.get("moved") or not os.path.exists(it["path"]):
+                continue
+            if os.path.basename(os.path.dirname(it["path"])) == folder_name:
                 continue
             try:
                 src = it["path"]
@@ -648,6 +651,8 @@ def _auto_nf(it, skip_meta):
     """Moved to not-found automatically after Apply: not found in StashDB, still in place, no error, not a duplicate."""
     if it.get("moved") or it.get("error") or it.get("dup_of") or not os.path.exists(it["path"]):
         return False
+    if os.path.basename(os.path.dirname(it["path"])) == NF_DIR:
+        return False  # already in not-found: leave it there
     return not it.get("new") or id(it) in skip_meta
 
 
@@ -1062,6 +1067,8 @@ def _rename(it):
 def _move_unique(it, folder_name):
     """Move a file into <root>/<folder_name>, adding (2), (3)... when the name is taken."""
     outdir = os.path.join(it.get("root") or os.path.dirname(it["path"]), folder_name)
+    if os.path.abspath(os.path.dirname(it["path"])) == os.path.abspath(outdir):
+        return it["path"]  # already there
     os.makedirs(outdir, exist_ok=True)
     name = os.path.basename(it["path"])
     stem, ext = os.path.splitext(name)
