@@ -1,20 +1,42 @@
 Video namer full log
-saved (UTC): 2026-12-09 21:19:57
+saved (UTC): 2026-12-09 21:30:28
 python: 3.14.2 | platform: android
 ffmpeg at /storage/emulated/0/Download/ffmpeg: yes
 keys: stashdb=set thepornDB=set
-settings: {"mode": "all", "preset": "{performers} - {title} ({date})", "slots": ["performers", "title", "studio", "quality", "none", "none", "none", "none"], "sep": " - ", "workers": 3, "recursive": true, "dry_run": false, "log_mask": false}
+settings: {"mode": "all", "preset": "{performers} - {title} ({date})", "slots": ["performers", "title", "studio", "quality", "none", "none", "none", "none"], "sep": " - ", "workers": 6, "recursive": true, "dry_run": false, "log_mask": false}
 file names masked: no
 ---- events ----
-00:49:45 === scan started ===
-00:49:45 folder=/storage/C4A8-23F6/Android/fast/5 mode=all flags={'stash_on': True, 'hash_on': True, 'use_meta': True, 'use_tpdb': True, 'use_text': True} template={performers} - {title} ({date}) workers=3 recursive=True dry_run=False
-00:49:45 scan: 1 video(s) found; recursive=True workers=3 hash=True metadata=True tpdb=True text=True
-00:49:45 oshash: 1/1 hashed (0.0s)
-00:49:46 StashDB oshash: 0/1 found (1.0s)
-00:49:46 phash needed for 1 file(s)
-00:49:48 phash/probe error: Young Cuban Trans Goddess Gets Railed by Older Man feat. Bigdanny10 – Blonde, Latina, Big Tits, Big Ass, Transgender 4K Porn xHamster.mp4: only 0/25 frames | ffmpeg: [-c:v libdav1d -threads 1] id/fast/5/filimo/Young Cuban Trans Goddess Gets Railed by Older Man feat. Bigdanny10 – Blonde, L
-00:49:48 after phash: 0 scene(s) found, 0 hashed, 1 error(s) (3.0s)
-00:49:49 ThePornDB: 0 found
-00:49:51 text search: 0 found, 0 error(s)
-00:49:51 file: filimo/Young Cuban Trans Goddess Gets Railed by Older Man feat. Bigdanny10 – Blonde, Latina, Big Tits, Big Ass, Transgender 4K Porn xHamster.mp4 | oshash=43382d2775737572 phash=None | ERROR: only 0/25 frames | ffmpeg: [-c:v libdav1d -threads 1] id/fast/5/filimo/Young Cuban Trans Goddess Get | -
-00:49:51 scan done in 6.3s: 1 video(s), 0 named, 1 not named
+00:58:02 === scan started ===
+00:58:02 folder=/storage/C4A8-23F6/Android/fast/Angela mode=all flags={'stash_on': True, 'hash_on': True, 'use_meta': True, 'use_tpdb': True, 'use_text': True} template={performers} - {title} ({date}) workers=6 recursive=True dry_run=False
+00:58:02 scan: 12 video(s) found; recursive=True workers=6 hash=True metadata=True tpdb=True text=True
+00:58:04 oshash: 12/12 hashed (1.3s)
+00:58:04 StashDB oshash: 0/12 found (2.2s)
+00:58:04 phash needed for 12 file(s)
+00:58:41 after phash: 4 scene(s) found, 12 hashed, 0 error(s) (39.2s)
+00:59:00 ThePornDB: 0 found
+00:59:13 text search: 0 found, 0 error(s)
+00:59:13 file: (Xander Corvus, Angela White) - Clingier Than The Dress - Reality Kings - XVIDEOS.COM.mp4 | oshash=aa53c93b117f4da7 phash=def7e19a928628a4 | not found | -
+00:59:13 file: ANGELA WHITE - Hard Anal Sex - XVIDEOS.COM.mp4 | oshash=f07d389d089066f5 phash=f213b7d27380e515 | not found | -
+00:59:13 file: Angela White Dp (compilation) (Jules Jordan, Markus Dupree, Prince Yahshua) - Tnaflix.com.mp4 | oshash=c77b918feef0b6af phash=f318ff3b119c4780 | not found | -
+00:59:13 file: BLACKED Angela White enourmous natural tits are perfect for bbc - XVIDEOS.COM.mp4 | oshash=7591dce21599d192 phash=cc4e17301fd6a8d6 | StashDB | Angela White, Jason Brown - Unexpected Sex (2018-01-15).mp4
+00:59:13 file: Big Tits at Work - My Slutty Secretary scene starring Angela White and Markus Dupree - XVIDEOS.COM.mp4 | oshash=714a3d3ff24edb6b phash=aa4abb1d30bd91e2 | not found | -
+00:59:13 file: Brazzers - Angela White - Real Wife Stories - XVIDEOS.COM.mp4 | oshash=d58d4273bc5b7cab phash=cf0b47cb4d719e04 | not found | -
+00:59:13 file: EVIL ANGEL Angela White FINALLY Gets Rocco Siffredi in her ASS Gape - XVIDEOS.COM.mp4 | oshash=736040db34049169 phash=9c69a649d8f471f0 | StashDB | Angela White, Rocco Siffredi - I Am Angela, Ep. 4 Ciao Bella! (2018-11-09).mp4
+00:59:13 file: EroticaX Angela White Passionate Tit-Fuck ,BJ & Big Dick Fuck - XVIDEOS.COM.mp4 | oshash=2a1c161ce3ac5c69 phash=855696dcdb23a1c3 | not found | -
+00:59:13 file: Jules Jordan - Angela White Gets Dpd In A Desolate Warehouse - XVIDEOS.COM.mp4 | oshash=e68d37fcf8585c70 phash=e566b2ba6a6e9805 | not found | -
+00:59:13 file: Jules Jordan - Angela White Has Intense Anal Sex With Dredds Monster BBC - XVIDEOS.COM.mp4 | oshash=fbedd7bf7d5ded06 phash=b9a9a6a688d9b34c | StashDB | Angela White, Dredd - Angela White Has Intense Anal Sex With Dredd's Monster BBC (2019-10-29).mp4
+00:59:13 file: Jules Jordan - Angela White This Big Tit Aussie Gets Dpd - XVIDEOS.COM.mp4 | oshash=e61122b52b749e20 phash=c8f068097cd5553f | not found | -
+00:59:13 file: PropertySex - Busty real estate agent Angela White hungry for cock - XVIDEOS.COM.mp4 | oshash=3329b54b4cfe3311 phash=b2313ab6368cf8ca | StashDB | Angela White, Justin Kane - Putting Out The Signals (2019-01-04).mp4
+00:59:13 scan done in 71.3s: 12 video(s), 4 named, 8 not named
+00:59:51 move: BLACKED Angela White enourmous natural tits are perfect for bbc - XVIDEOS.COM.mp4 -> rename/Angela White, Jason Brown - Unexpected Sex (2018-01-15).mp4
+00:59:51 move: EVIL ANGEL Angela White FINALLY Gets Rocco Siffredi in her ASS Gape - XVIDEOS.COM.mp4 -> rename/Angela White, Rocco Siffredi - I Am Angela, Ep. 4 Ciao Bella! (2018-11-09).mp4
+00:59:51 move: Jules Jordan - Angela White Has Intense Anal Sex With Dredds Monster BBC - XVIDEOS.COM.mp4 -> rename/Angela White, Dredd - Angela White Has Intense Anal Sex With Dredd's Monster BBC (2019-10-29).mp4
+00:59:51 move: PropertySex - Busty real estate agent Angela White hungry for cock - XVIDEOS.COM.mp4 -> rename/Angela White, Justin Kane - Putting Out The Signals (2019-01-04).mp4
+00:59:51 move: (Xander Corvus, Angela White) - Clingier Than The Dress - Reality Kings - XVIDEOS.COM.mp4 -> not-found/(Xander Corvus, Angela White) - Clingier Than The Dress - Reality Kings - XVIDEOS.COM.mp4
+00:59:51 move: ANGELA WHITE - Hard Anal Sex - XVIDEOS.COM.mp4 -> not-found/ANGELA WHITE - Hard Anal Sex - XVIDEOS.COM.mp4
+00:59:51 move: Angela White Dp (compilation) (Jules Jordan, Markus Dupree, Prince Yahshua) - Tnaflix.com.mp4 -> not-found/Angela White Dp (compilation) (Jules Jordan, Markus Dupree, Prince Yahshua) - Tnaflix.com.mp4
+00:59:51 move: Big Tits at Work - My Slutty Secretary scene starring Angela White and Markus Dupree - XVIDEOS.COM.mp4 -> not-found/Big Tits at Work - My Slutty Secretary scene starring Angela White and Markus Dupree - XVIDEOS.COM.mp4
+00:59:51 move: Brazzers - Angela White - Real Wife Stories - XVIDEOS.COM.mp4 -> not-found/Brazzers - Angela White - Real Wife Stories - XVIDEOS.COM.mp4
+00:59:51 move: EroticaX Angela White Passionate Tit-Fuck ,BJ & Big Dick Fuck - XVIDEOS.COM.mp4 -> not-found/EroticaX Angela White Passionate Tit-Fuck ,BJ & Big Dick Fuck - XVIDEOS.COM.mp4
+00:59:51 move: Jules Jordan - Angela White Gets Dpd In A Desolate Warehouse - XVIDEOS.COM.mp4 -> not-found/Jules Jordan - Angela White Gets Dpd In A Desolate Warehouse - XVIDEOS.COM.mp4
+00:59:51 move: Jules Jordan - Angela White This Big Tit Aussie Gets Dpd - XVIDEOS.COM.mp4 -> not-found/Jules Jordan - Angela White This Big Tit Aussie Gets Dpd - XVIDEOS.COM.mp4
