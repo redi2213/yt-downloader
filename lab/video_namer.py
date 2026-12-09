@@ -1443,13 +1443,26 @@ def _phash(runner, fp, tmp, dur, n=25):
     offset, step = 0.05 * dur, 0.9 * dur / n
     got = 0
     last_err = ""
+    # decoder variants: default first; AV1 files often fail with the default threaded/native decoder
+    variants = [[], ["-threads", "1"], ["-c:v", "libdav1d"], ["-c:v", "libaom-av1"], ["-c:v", "libdav1d", "-threads", "1"]]
+    opts = None
     for i in range(n):
         out = os.path.join(tmp, "f%02d.png" % i)
-        _rc, _o, _er = _run(runner + ["-v", "error", "-ss", "%.3f" % (offset + i * step), "-i", fp, "-frames:v", "1",
-                                      "-vf", "scale=160:-2", "-y", out], 60)
-        if not os.path.exists(out) and _er:
-            last_err = _er.decode("utf-8", "replace").strip()[-120:]
+        tries = [opts] if opts is not None else variants
+        for v in tries:
+            _rc, _o, _er = _run(runner + ["-v", "error"] + v + ["-ss", "%.3f" % (offset + i * step), "-i", fp, "-frames:v", "1",
+                                          "-vf", "scale=160:-2", "-y", out], 60)
+            if os.path.exists(out):
+                if opts is None:
+                    opts = v
+                    if v:
+                        _log("phash: decoder option %s works for %s" % (" ".join(v), os.path.basename(fp)))
+                break
+            if _er:
+                last_err = ("[%s] " % (" ".join(v) or "default")) + _er.decode("utf-8", "replace").strip()[-200:]
         got += os.path.exists(out)
+        if i == 0 and got == 0:
+            break
     if got < n:
         raise RuntimeError("only %d/%d frames%s" % (got, n, (" | ffmpeg: " + last_err.replace("\n", " ")) if last_err else ""))
     rc, raw, err = _run(runner + ["-v", "error", "-start_number", "0", "-i", os.path.join(tmp, "f%02d.png"),
