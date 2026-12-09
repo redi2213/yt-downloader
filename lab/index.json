@@ -343,6 +343,17 @@
         "hosts/rootz.py",
         "hosts/datanodes.py"
       ]
+    },
+    {
+      "id": "video_namer",
+      "title": "Video namer (phash + StashDB)",
+      "file": "video_namer.py",
+      "description": "Give a folder of videos: makes a Stash-style phash of each, looks it up in StashDB and lists old -> new names (template, confirm before rename). Not found = unchanged. Needs ffmpeg at Download/ffmpeg.",
+      "min_host": 1,
+      "meta": {
+        "id": "video_namer",
+        "title": "Video namer (phash + StashDB)"
+      }
     }
   ]
 }
