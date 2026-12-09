@@ -1227,7 +1227,12 @@ def _title_score(query, scene, dur=None):
     sd = scene.get("duration")
     if dur and sd:
         diff = abs(float(sd) - float(dur)) / max(float(sd), float(dur))
-        best += 0.1 if diff <= 0.05 else (-0.25 if diff > 0.3 else 0.0)
+        if diff <= 0.03 and best >= 0.15:
+            best += 0.35  # same length: strong sign (needs some title overlap)
+        elif diff <= 0.10 and best >= 0.15:
+            best += 0.2
+        elif diff > 0.3:
+            best -= 0.25
     return max(0.0, min(1.0, best))
 
 
