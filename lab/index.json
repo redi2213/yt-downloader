@@ -354,6 +354,13 @@
         "id": "video_namer",
         "title": "Video namer (phash + StashDB)"
       }
+    },
+    {
+      "id": "stash_client",
+      "title": "Stash library",
+      "file": "stash_client.py",
+      "description": "Talk to a Stash server you already run. Search and play scenes. Scan builds frame hashes with the server's ffmpeg. Identify matches those hashes on stash-box and writes the real title. The API key stays on the phone.",
+      "min_host": 1
     }
   ]
 }
