@@ -303,6 +303,14 @@ def middle_subpages(html, base):
     return out[:12]
 
 
+def cf_error(text):
+    """Cloudflare's own error page (for example error 1015 = rate limited because several pages were asked at once).
+    It has links too (cloudflare.com), so it must never be read as a middle page."""
+    t = (text or "")[:30000].lower()
+    return ("error 1015" in t or "error-1015" in t or "you are being rate limited" in t
+            or "cf-error-details" in t or "error 1020" in t or "error 1010" in t)
+
+
 def is_challenge(code, text):
     t = (text or "")[:6000]
     return "Just a moment" in t or "challenge-platform" in t or (code in (403, 503) and "cloudflare" in t.lower())
@@ -373,6 +381,8 @@ def _export_cookie(domain, log):
 def _fetch(url, log, cache):
     """GET a page. A Cloudflare challenge is retried once with the cookie from your newest export."""
     host = _host(url)
+    if WH.get(url) and cf_error(WH[url]):
+        WH.pop(url, None)               # an old Cloudflare error page kept by mistake
     if WH.get(url):
         log.append("  page read from the phone's browser view (%d bytes)" % len(WH[url]))
         return WH[url]
@@ -394,6 +404,8 @@ def _fetch(url, log, cache):
                     h["User-Agent"] = ex["ua"]
         code, text = _http("GET", url, h)
         log.append("GET %s -> HTTP %s, %d bytes%s" % (_hide(url)[:110], code, len(text), " (cookie)" if "Cookie" in h else ""))
+        if cf_error(text) and "just a moment" not in text[:6000].lower():
+            raise Fail("Cloudflare is rate limiting this phone (error 1015): wait 1-2 minutes, then try again")
         if not is_challenge(code, text):
             if code >= 400:
                 raise Fail("%s: HTTP %s" % (host, code))
@@ -1295,13 +1307,15 @@ def _bg_mid_ready(url, html, el):
     t = _bt_title(html)
     if "just a moment" in t:
         return False
+    if cf_error(html):
+        return True             # finished: the caller sees the error page and retries slower
     raw = expand(html)
     if parse_middle(raw)[0] or middle_subpages(raw, url):
         return True
     return el >= 25         # the page builds its link block with JS: wait a while
 
 
-def _bg_run(urls, status):
+def _bg_run(urls, status, par=None):
     """Reads pages in hidden views (core/bg_fetch + BgPages, not browser tabs), BATCH_WORKERS at once.
     None = this app has no hidden pages (the old one-by-one way is used)."""
     try:
@@ -1311,12 +1325,13 @@ def _bg_run(urls, status):
             return None
     except Exception:
         return None
+    par = max(1, min(BATCH_WORKERS, int(par or BATCH_WORKERS)))
     ev, box = threading.Event(), {}
-    fe = bg_fetch.Fetcher(urls, _bg_mid_ready, android_bg.Backend(), parallel=BATCH_WORKERS, timeout=70.0, stuck=20.0,
-                          progress=lambda d, n: status("Reading the middle pages (%d at a time): %d/%d" % (BATCH_WORKERS, d, n)),
+    fe = bg_fetch.Fetcher(urls, _bg_mid_ready, android_bg.Backend(), parallel=par, timeout=70.0, stuck=20.0,
+                          progress=lambda d, n: status("Reading the middle pages (%d at a time): %d/%d" % (par, d, n)),
                           finished=lambda r: (box.update(r), ev.set()))
     Clock.schedule_once(lambda _dt: fe.start(), 0)
-    if not ev.wait(60 + 80 * ((len(urls) + BATCH_WORKERS - 1) // BATCH_WORKERS)):
+    if not ev.wait(60 + 80 * ((len(urls) + par - 1) // par)):
         Clock.schedule_once(lambda _dt: fe.stop(), 0)
     return box or {"html": {}, "failed": {}, "challenge": "", "left": list(urls)}
 
@@ -1340,17 +1355,29 @@ def _bg_prefetch(host, todo, st):
         want = list(dict.fromkeys(u for u in want if u not in WH))
         if not want or st["stop"]:
             return None
-        r = _bg_run(want, host.set_status)
-        if r is None:
-            return None
-        nxt = []
-        for url, html in r["html"].items():
-            WH[url] = html
-            raw = expand(html)
-            if not parse_middle(raw)[0]:
-                nxt.extend(s[1] for s in middle_subpages(raw, url))
-        if r["challenge"]:
-            return _host(r["challenge"]), r["challenge"]
+        par = BATCH_WORKERS if _round == 0 else 2      # the sub pages all sit on one host: ask fewer at once
+        nxt, challenge, todo_now = [], "", want
+        for attempt in range(3):
+            r = _bg_run(todo_now, host.set_status, par)
+            if r is None:
+                return None
+            challenge = challenge or r["challenge"]
+            bad = []
+            for url, html in r["html"].items():
+                if cf_error(html):
+                    bad.append(url)         # Cloudflare error 1015 page: not a real page, never kept
+                    continue
+                WH[url] = html
+                raw = expand(html)
+                if not parse_middle(raw)[0]:
+                    nxt.extend(s[1] for s in middle_subpages(raw, url))
+            if not bad or challenge or st["stop"]:
+                break
+            host.set_status("Cloudflare is rate limiting (error 1015): waiting 15 s, then %d page(s) again, one at a time" % len(bad))
+            time.sleep(15)
+            todo_now, par = bad, 1
+        if challenge:
+            return _host(challenge), challenge
         want = nxt
     return None
 
