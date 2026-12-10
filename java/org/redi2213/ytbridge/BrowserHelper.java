@@ -301,6 +301,7 @@ public class BrowserHelper {
     // ---- file chooser (upload buttons on web pages) ------------------------------------
     private static final int FILE_REQ = 7702;
     private static ValueCallback<Uri[]> fileCb = null;
+    private static boolean fileMulti = false;
     private static boolean resultHooked = false;
 
     /** Hooks the activity's onActivityResult (p4a PythonActivity.registerActivityResultListener) once, by reflection. */
@@ -334,7 +335,23 @@ public class BrowserHelper {
         if (cb == null) return;
         Uri[] out = null;
         try {
-            if (res == Activity.RESULT_OK && data != null) out = WebChromeClient.FileChooserParams.parseResult(res, data);
+            if (res == Activity.RESULT_OK && data != null) {
+                // Gallery apps often return the picked image only in ClipData (getData() is null),
+                // which FileChooserParams.parseResult ignores; read both.
+                java.util.ArrayList<Uri> list = new java.util.ArrayList<Uri>();
+                Uri d = data.getData();
+                if (d != null) list.add(d);
+                android.content.ClipData cd = data.getClipData();
+                if (cd != null) {
+                    for (int i = 0; i < cd.getItemCount(); i++) {
+                        Uri u = cd.getItemAt(i).getUri();
+                        if (u != null && !list.contains(u)) list.add(u);
+                    }
+                }
+                if (list.isEmpty()) out = WebChromeClient.FileChooserParams.parseResult(res, data);
+                else if (fileMulti) out = list.toArray(new Uri[0]);
+                else out = new Uri[] { list.get(0) };
+            }
         } catch (Throwable t) { out = null; }
         cb.onReceiveValue(out);
     }
@@ -346,6 +363,7 @@ public class BrowserHelper {
         if (!resultHooked) { cb.onReceiveValue(null); return true; }
         if (fileCb != null) { try { fileCb.onReceiveValue(null); } catch (Throwable t) { } }
         fileCb = cb;
+        fileMulti = p != null && p.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE;
         try {
             activity.startActivityForResult(p.createIntent(), FILE_REQ);
         } catch (Throwable t) {
