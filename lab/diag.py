@@ -1044,7 +1044,7 @@ def step_bg_test(host, urls="", count=6):
         for cls in ("org.redi2213.ytbridge.BrowserHelper", "org.redi2213.ytbridge.BgPages"):
             try:
                 from jnius import autoclass
-                c = autoclass(cls)
+                c = android_bg._c() if cls.endswith("BgPages") else autoclass(cls)
                 info.append("%s: found" % cls)
                 if cls.endswith("BgPages"):
                     info.append("ready() = %s" % c.ready())
