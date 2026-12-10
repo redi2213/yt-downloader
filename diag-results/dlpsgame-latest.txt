@@ -1,5 +1,5 @@
 DLPSGame links log
-2026-12-09 23:52:05 UTC
+2026-12-10 02:21:20 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.94 id=dlpsgame_links
 page: https://dlpsgame.com/action-henk-ps4-pkg/
@@ -8,7 +8,7 @@ page: https://dlpsgame.com/action-henk-ps4-pkg/
 GET https://dlpsgame.com/action-henk-ps4-pkg/ -> HTTP 403, 5591 bytes
   Cloudflare check on dlpsgame.com: retrying with the export cookie
   cookie from export 2026-12-10_03-13-52: found, user agent from export
-GET https://dlpsgame.com/action-henk-ps4-pkg/ -> HTTP 403, 5590 bytes (cookie)
+GET https://dlpsgame.com/action-henk-ps4-pkg/ -> HTTP 403, 5596 bytes (cookie)
 
 --- result ---
 FAILED: Cloudflare check on dlpsgame.com again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
