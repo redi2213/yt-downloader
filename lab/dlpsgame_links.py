@@ -1283,11 +1283,76 @@ def _copy_saved(host):
     host.set_status("Copied the links of %d game(s)" % sum(1 for it in _saved(host) if it.get("res")))
 
 
+def _bg_mid_ready(url, html, el):
+    t = _bt_title(html)
+    if "just a moment" in t:
+        return False
+    raw = expand(html)
+    if parse_middle(raw)[0] or middle_subpages(raw, url):
+        return True
+    return el >= 25         # the page builds its link block with JS: wait a while
+
+
+def _bg_run(urls, status):
+    """Reads pages in hidden views (core/bg_fetch + BgPages, not browser tabs), BATCH_WORKERS at once.
+    None = this app has no hidden pages (the old one-by-one way is used)."""
+    try:
+        from core import android_bg, bg_fetch
+        from kivy.clock import Clock
+        if not android_bg.supported():
+            return None
+    except Exception:
+        return None
+    ev, box = threading.Event(), {}
+    fe = bg_fetch.Fetcher(urls, _bg_mid_ready, android_bg.Backend(), parallel=BATCH_WORKERS, timeout=70.0, stuck=20.0,
+                          progress=lambda d, n: status("Reading the middle pages (%d at a time): %d/%d" % (BATCH_WORKERS, d, n)),
+                          finished=lambda r: (box.update(r), ev.set()))
+    Clock.schedule_once(lambda _dt: fe.start(), 0)
+    if not ev.wait(60 + 80 * ((len(urls) + BATCH_WORKERS - 1) // BATCH_WORKERS)):
+        Clock.schedule_once(lambda _dt: fe.stop(), 0)
+    return box or {"html": {}, "failed": {}, "challenge": "", "left": list(urls)}
+
+
+def _bg_prefetch(host, todo, st):
+    """All middle pages of the games in `todo` are read at the same time in hidden views and kept in WH, so the
+    per-game search below finds them there. Returns (cf_host, cf_url) when a Cloudflare check has to be passed in
+    the visible browser first, else None (also None when this app cannot do it: the old way runs)."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    def mids(u):
+        try:
+            return [x[1] for g in parse_game(expand(_fetch(u, [], {}))) for x in g["items"]
+                    if x[2] != "direct" and _is_intermediate(x[1])]
+        except Exception:
+            return []
+    host.set_status("Looking for the middle pages of %d game(s)..." % len(todo))
+    with ThreadPoolExecutor(max_workers=BATCH_WORKERS) as ex:
+        want = [u for lst in ex.map(mids, todo) for u in lst]
+    for _round in range(3):             # round 2/3: sub pages (one per host) found on a middle page
+        want = list(dict.fromkeys(u for u in want if u not in WH))
+        if not want or st["stop"]:
+            return None
+        r = _bg_run(want, host.set_status)
+        if r is None:
+            return None
+        nxt = []
+        for url, html in r["html"].items():
+            WH[url] = html
+            raw = expand(html)
+            if not parse_middle(raw)[0]:
+                nxt.extend(s[1] for s in middle_subpages(raw, url))
+        if r["challenge"]:
+            return _host(r["challenge"]), r["challenge"]
+        want = nxt
+    return None
+
+
 def batch_screen(host, resumed=False, refresh=False):
     """Several games at once (BATCH_WORKERS): read the page + middle pages and keep the links in the saved list."""
     _close_web()
     if not resumed:
         REFRESH["on"], REFRESH["done"] = bool(refresh), set()
+        WH.clear()
     refresh = REFRESH["on"]
     if refresh:
         todo = [it["url"] for it in _saved(host) if it.get("res") and _skey(it["url"]) not in REFRESH["done"]]
@@ -1307,6 +1372,13 @@ def batch_screen(host, resumed=False, refresh=False):
     def work():
         import queue
         from concurrent.futures import ThreadPoolExecutor
+        try:
+            cfn = _bg_prefetch(host, todo, st)
+        except Exception:
+            cfn = None
+        if cfn:
+            st["cur"] = todo[0]
+            return 0, [], len(todo), cfn
         q = queue.Queue()
         for u in todo:
             q.put(u)
