@@ -7,11 +7,38 @@ _supported = None
 _cls = None
 
 
+def _load():
+    from jnius import autoclass
+    return autoclass(_CLASS)
+
+
 def _c():
+    """The BgPages class. In a worker thread the JVM looks the class up with the system class loader and says
+    ClassNotFoundException (BrowserHelper only works because the main thread already loaded it), so on failure the
+    class is loaded once on the Kivy main thread and kept."""
     global _cls
     if _cls is None:
-        from jnius import autoclass
-        _cls = autoclass(_CLASS)
+        try:
+            _cls = _load()
+        except Exception as first:
+            import threading
+            if threading.current_thread() is threading.main_thread():
+                raise
+            from kivy.clock import Clock
+            ev = threading.Event()
+            box = {}
+
+            def run(_dt):
+                try:
+                    box["c"] = _load()
+                except Exception as e:
+                    box["e"] = e
+                ev.set()
+
+            Clock.schedule_once(run, 0)
+            if not ev.wait(8) or "c" not in box:
+                raise box.get("e") or first
+            _cls = box["c"]
     return _cls
 
 
