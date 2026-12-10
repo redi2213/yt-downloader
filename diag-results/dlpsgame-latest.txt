@@ -1,41 +1,14 @@
 DLPSGame links log
-2026-12-10 03:04:16 UTC
+2026-12-10 03:05:53 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.94 id=dlpsgame_links
-page: https://dlpsgame.com/road-96-mile-0-ps4-pkg/
+page: https://dlpsgame.com/dracamar-ps4-pkg/
 
 --- steps ---
-  page read from the phone's browser view (113106 bytes)
-game page: Road 96 Mile 0, 1 group(s)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54349 -> HTTP 200, 14152 bytes (cookie)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54258 -> HTTP 200, 13916 bytes (cookie)
-  sub page Akia: 2 link(s)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54260 -> HTTP 200, 13895 bytes (cookie)
-  sub page Rootz: 2 link(s)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54262 -> HTTP 200, 13912 bytes (cookie)
-  sub page Viki: 2 link(s)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54266 -> HTTP 200, 14032 bytes (cookie)
-  sub page Dith: 2 link(s)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54264 -> HTTP 200, 13978 bytes (cookie)
-  sub page Data: 2 link(s)
-  middle page downloadgameps3.net: 10 link(s), password found
+GET https://dlpsgame.com/dracamar-ps4-pkg/ -> HTTP 403, 5589 bytes
+  Cloudflare check on dlpsgame.com: retrying with the export cookie
+  cookie from export 2026-12-10_06-28-08: found, user agent from export
+GET https://dlpsgame.com/dracamar-ps4-pkg/ -> HTTP 403, 5587 bytes (cookie)
 
 --- result ---
-OK: 10 link(s) for Road 96 Mile 0
- CUSA33565 – EUR Game (v1.01) (10.50+) | password: (DLPSGAME.COM) | ok
-   Akia | AkiraBox | https://akirabox.to/QN9mEndqR36d/file
-   Akia | AkiraBox | https://akirabox.to/obj3jKkdrzDx/file
-   Rootz | Rootz | https://www.rootz.so/d/jMmPI
-   Rootz | Rootz | https://rootz.so/d/Zg34S
-   Viki | VikingFile | https://vikingfile.com/f/43atf8LH1s
-   Viki | VikingFile | https://vikingfile.com/f/jkuTFlaYvQ
-   Dith | itsfileditchfiles.st | https://itsfileditchfiles.st/balpha51/0a966dfd384154f62237/%28DLPSGAME.COM%29-CUSA33565.part1.rar
-   Dith | fileditchfiles.st | https://fileditchfiles.st/balpha51/cb17c7991a6f297eeefa/%28DLPSGAME.COM%29-CUSA33565.part2.rar
-   Data | DataNodes | https://datanodes.to/yi67prc8fep3/(DLPSGAME.COM)-CUSA33565.part1.rar
-   Data | DataNodes | https://datanodes.to/8qbtixx1tejs/(DLPSGAME.COM)-CUSA33565.part2.rar
+FAILED: Cloudflare check on dlpsgame.com again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
