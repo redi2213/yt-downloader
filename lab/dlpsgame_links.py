@@ -11,6 +11,7 @@ import json
 import platform
 import re
 import sys
+import threading
 import time
 import traceback
 from urllib.parse import urlparse, parse_qs, quote_plus
@@ -47,6 +48,9 @@ TAG_RE = re.compile(r"<[^>]+>")
 
 W = {"web": None, "keep": [], "watch": None, "err": None, "title": "", "ua": "", "gen": 0}
 WV = {}               # host -> {"cookie", "ua"}: Cloudflare cookie made by this phone's WebView
+TL = threading.local()   # per-thread: Cloudflare block seen by the game this thread is reading
+BATCH_WORKERS = 3
+STORE_LOCK = threading.Lock()
 CF = {"need": None}   # (host, url) when a middle page was blocked by Cloudflare
 WHD = {}              # middle page url -> last HTML read from the browser view (debug copy, even without links)
 WH = {}               # middle page url -> its HTML, read from the phone's browser view (a plain GET gets HTTP 403)
@@ -379,6 +383,7 @@ def _fetch(url, log, cache):
         if use_cookie:
             WV.pop(host, None)
             CF["need"] = (host, url)
+            TL.need = (host, url)
             raise Fail("Cloudflare check on %s again: the cookie is old or tied to another IP/browser. "
                        "Use \"Refresh Cloudflare cookie + get links\" (browser view), or Export cookies > Full page export"
                        % host)
@@ -1126,7 +1131,7 @@ def _copy_saved(host):
 
 
 def batch_screen(host, resumed=False):
-    """One game after another: read the page + middle pages and keep the links in the saved list."""
+    """Several games at once (BATCH_WORKERS): read the page + middle pages and keep the links in the saved list."""
     _close_web()
     todo = [it["url"] for it in _saved(host) if not it.get("res")]
     host.title("Links for the whole list")
@@ -1141,31 +1146,48 @@ def batch_screen(host, resumed=False):
     host.set_status("Starting: %d game(s)..." % len(todo))
 
     def work():
-        ok, bad, cf = 0, [], None
-        for n, u in enumerate(todo, 1):
-            if st["stop"]:
-                break
-            name = u.rstrip("/").split("/")[-1][:45]
-            host.set_status("%d/%d: %s" % (n, len(todo), name))
-            CF["need"] = None
-            st["cur"] = u
-            res, msg = None, ""
-            try:
-                res = collect(u, [])
-            except Exception as e:
-                msg = str(e) if isinstance(e, Fail) else "%s: %s" % (type(e).__name__, e)
-            if res and res["count"]:
-                _store_res(host, u, res)
-                ok += 1
-                CF["tries"] = 0
-            elif CF["need"]:
-                # Cloudflare blocked this game: stop here, pass the check once in the browser, then continue the rest
-                cf = CF["need"]
-                break
-            else:
-                bad.append("%s: %s" % (name, (msg or "no host links found")[:110]))
-            time.sleep(1.5)
-        return ok, bad, len(todo), cf
+        import queue
+        from concurrent.futures import ThreadPoolExecutor
+        q = queue.Queue()
+        for u in todo:
+            q.put(u)
+        out = {"ok": 0, "bad": [], "cf": None, "n": 0}
+
+        def one():
+            while not st["stop"] and out["cf"] is None:
+                try:
+                    u = q.get_nowait()
+                except queue.Empty:
+                    return
+                name = u.rstrip("/").split("/")[-1][:45]
+                TL.need = None
+                res, msg = None, ""
+                try:
+                    res = collect(u, [])
+                except Exception as e:
+                    msg = str(e) if isinstance(e, Fail) else "%s: %s" % (type(e).__name__, e)
+                if res and res["count"]:
+                    with STORE_LOCK:
+                        _store_res(host, u, res)
+                        out["ok"] += 1
+                        out["n"] += 1
+                        CF["tries"] = 0
+                elif TL.need:
+                    # Cloudflare blocked this game: all workers stop, the check is passed once in the browser, then the rest continues
+                    out["cf"] = out["cf"] or TL.need
+                    st["cur"] = u
+                    return
+                else:
+                    with STORE_LOCK:
+                        out["n"] += 1
+                        out["bad"].append("%s: %s" % (name, (msg or "no host links found")[:110]))
+                host.set_status("%d/%d done (%d at a time)" % (out["n"], len(todo), BATCH_WORKERS))
+                time.sleep(1.0)
+
+        with ThreadPoolExecutor(max_workers=BATCH_WORKERS) as ex:
+            for _ in range(BATCH_WORKERS):
+                ex.submit(one)
+        return out["ok"], out["bad"], len(todo), out["cf"]
 
     def done(data, err):
         if (data and not err and data[3] and PythonJavaClass is not None and CF.get("tries", 0) < 3
