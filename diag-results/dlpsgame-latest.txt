@@ -1,5 +1,5 @@
 DLPSGame links log
-2026-12-10 02:35:31 UTC
+2026-12-10 02:35:47 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.94 id=dlpsgame_links
 page: https://dlpsgame.com/castle-on-the-coast-ps4-pkg/
@@ -7,9 +7,13 @@ page: https://dlpsgame.com/castle-on-the-coast-ps4-pkg/
 --- steps ---
   page read from the phone's browser view (106507 bytes)
 game page: Castle on The Coast, 1 group(s)
-  cookie from export 2026-12-01_09-12-00: found, user agent from export
-GET https://downloadgameps3.net/archives/55028 -> HTTP 403, 5567 bytes (cookie)
+  page read from the phone's browser view (13492 bytes)
+  middle page downloadgameps3.net: 4 link(s), password found
 
 --- result ---
-OK: 0 link(s) for Castle on The Coast
- CUSA29629 – EUR Game (v1.01) (8.50+) | password: - | Cloudflare check on downloadgameps3.net again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
+OK: 4 link(s) for Castle on The Coast
+ CUSA29629 – EUR Game (v1.01) (8.50+) | password: (DLPSGAME.COM) | ok
+   Akia | AkiraBox | https://akirabox.to/Xkrzo6Qgd3BO/file
+   Rootz | Rootz | https://www.rootz.so/d/1St34K
+   Viki | VikingFile | https://vikingfile.com/f/0NxpDwXLV4
+   Data | DataNodes | https://datanodes.to/tyip1tnvvela
