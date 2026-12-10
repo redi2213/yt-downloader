@@ -1,14 +1,15 @@
 DLPSGame links log
-2026-12-10 03:03:05 UTC
+2026-12-10 03:03:27 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.94 id=dlpsgame_links
 page: https://dlpsgame.com/road-96-mile-0-ps4-pkg/
 
 --- steps ---
-GET https://dlpsgame.com/road-96-mile-0-ps4-pkg/ -> HTTP 403, 5607 bytes
-  Cloudflare check on dlpsgame.com: retrying with the export cookie
-  cookie from export 2026-12-10_06-28-08: found, user agent from export
-GET https://dlpsgame.com/road-96-mile-0-ps4-pkg/ -> HTTP 403, 5614 bytes (cookie)
+  page read from the phone's browser view (113106 bytes)
+game page: Road 96 Mile 0, 1 group(s)
+  cookie from export 2026-12-01_09-12-00: found, user agent from export
+GET https://downloadgameps3.net/archives/54349 -> HTTP 403, 5566 bytes (cookie)
 
 --- result ---
-FAILED: Cloudflare check on dlpsgame.com again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
+OK: 0 link(s) for Road 96 Mile 0
+ CUSA33565 – EUR Game (v1.01) (10.50+) | password: - | Cloudflare check on downloadgameps3.net again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
