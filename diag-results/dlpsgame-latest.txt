@@ -1,21 +1,14 @@
 DLPSGame links log
-2026-12-10 02:30:03 UTC
+2026-12-10 02:35:07 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.94 id=dlpsgame_links
-page: https://dlpsgame.com/arcade-archives-sunsetriders-ps4-pkg/
+page: https://dlpsgame.com/castle-on-the-coast-ps4-pkg/
 
 --- steps ---
-  page read from the phone's browser view (112214 bytes)
-game page: Arcade Archives SUNSETRIDERS, 1 group(s)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/56032 -> HTTP 200, 14138 bytes (cookie)
-  middle page downloadgameps3.net: 5 link(s), password found
+GET https://dlpsgame.com/castle-on-the-coast-ps4-pkg/ -> HTTP 403, 5630 bytes
+  Cloudflare check on dlpsgame.com: retrying with the export cookie
+  cookie from export 2026-12-10_03-13-52: found, user agent from export
+GET https://dlpsgame.com/castle-on-the-coast-ps4-pkg/ -> HTTP 403, 5630 bytes (cookie)
 
 --- result ---
-OK: 5 link(s) for Arcade Archives SUNSETRIDERS
- CUSA19559 – EUR Game (Fix 5.05/6.72/7.xx+) | password: (DLPSGAME.COM) | ok
-   Akia | AkiraBox | https://akirabox.to/M2BGwxA4Pmj4/file
-   Rootz | Rootz | https://www.rootz.so/d/1knzWK
-   Viki | VikingFile | https://vikingfile.com/f/7CzCm1AAQB
-   Data | DataNodes | https://datanodes.to/0zne32rmau30
-   1File | 1Fichier | https://1fichier.com/?ij9ntdlpexc80tt40qiu&af=2899507
+FAILED: Cloudflare check on dlpsgame.com again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
