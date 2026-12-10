@@ -1,41 +1,14 @@
 DLPSGame links log
-2026-12-10 03:16:37 UTC
+2026-12-10 03:21:25 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.94 id=dlpsgame_links
-page: https://dlpsgame.com/gray-dawn-ps4-pkg/
+page: https://dlpsgame.com/dracamar-ps4-pkg/
 
 --- steps ---
-  page read from the phone's browser view (104666 bytes)
-game page: Gray Dawn, 1 group(s)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54790 -> HTTP 200, 14152 bytes (cookie)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54680 -> HTTP 200, 13916 bytes (cookie)
-  sub page Akia: 2 link(s)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54682 -> HTTP 200, 13897 bytes (cookie)
-  sub page Rootz: 2 link(s)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54684 -> HTTP 200, 13912 bytes (cookie)
-  sub page Viki: 2 link(s)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54688 -> HTTP 200, 14035 bytes (cookie)
-  sub page Dith: 2 link(s)
-  using the cookie made by the phone's browser view
-GET https://downloadgameps3.net/archives/54686 -> HTTP 200, 13978 bytes (cookie)
-  sub page Data: 2 link(s)
-  middle page downloadgameps3.net: 10 link(s), password found
+GET https://dlpsgame.com/dracamar-ps4-pkg/ -> HTTP 403, 5589 bytes
+  Cloudflare check on dlpsgame.com: retrying with the export cookie
+  cookie from export 2026-12-10_06-28-08: found, user agent from export
+GET https://dlpsgame.com/dracamar-ps4-pkg/ -> HTTP 403, 5590 bytes (cookie)
 
 --- result ---
-OK: 10 link(s) for Gray Dawn
- CUSA27531 – EUR Game (v1.01) (10.50+) | password: (DLPSGAME.COM) | ok
-   Akia | AkiraBox | https://akirabox.to/dZxG5Rv1NmVj/file
-   Akia | AkiraBox | https://akirabox.to/dkD3Y2vqXzLQ/file
-   Rootz | Rootz | https://www.rootz.so/d/12Jnqy
-   Rootz | Rootz | https://rootz.so/d/g1eFc
-   Viki | VikingFile | https://vikingfile.com/f/dXK343zr9S
-   Viki | VikingFile | https://vikingfile.com/f/8oKHYbo4er
-   Dith | itsfileditchfiles.st | https://itsfileditchfiles.st/charlie67/e0fe31e854d208128147/%28DLPSGAME.COM%29-CUSA27531.part1.rar
-   Dith | fileditchfiles.st | https://fileditchfiles.st/charlie67/91d57efa20a041eee850/%28DLPSGAME.COM%29-CUSA27531.part2.rar
-   Data | DataNodes | https://datanodes.to/wcw5upo46wcs/(DLPSGAME.COM)-CUSA27531.part1.rar
-   Data | DataNodes | https://datanodes.to/g6hx509o6khn/(DLPSGAME.COM)-CUSA27531.part2.rar
+FAILED: Cloudflare check on dlpsgame.com again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
