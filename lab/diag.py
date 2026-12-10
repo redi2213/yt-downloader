@@ -1032,7 +1032,27 @@ def step_bg_test(host, urls="", count=6):
     except Exception as e:
         return "bg_fetch is not available in this app: %r" % (e,)
     if not android_bg.supported():
-        return "BgPages is not in this APK: build the new APK first."
+        info = ["BgPages is not usable in this APK.", ""]
+        try:
+            from jnius import autoclass
+            act = autoclass("org.kivy.android.PythonActivity").mActivity
+            pi = act.getPackageManager().getPackageInfo(act.getPackageName(), 0)
+            info.append("app version: %s  installed/updated: %s" % (
+                pi.versionName, time.strftime("%Y-%m-%d %H:%M:%S", time.gmtime(pi.lastUpdateTime / 1000.0))))
+        except Exception as e:
+            info.append("app info failed: %r" % (e,))
+        for cls in ("org.redi2213.ytbridge.BrowserHelper", "org.redi2213.ytbridge.BgPages"):
+            try:
+                from jnius import autoclass
+                c = autoclass(cls)
+                info.append("%s: found" % cls)
+                if cls.endswith("BgPages"):
+                    info.append("ready() = %s" % c.ready())
+            except Exception as e:
+                info.append("%s: %s: %s" % (cls, type(e).__name__, str(e)[:300]))
+        info.append("")
+        info.append("(Last build with BgPages: 2026-12-10 04:08 UTC; if 'installed/updated' is older than that, the new APK is not installed yet.)")
+        return "\n".join(info)
     lst = [u for u in re.split(r"[\s,]+", str(urls or "")) if u.lower().startswith("http")]
     n = max(1, min(12, int(count or 6)))
     if not lst:
@@ -1181,7 +1201,6 @@ def build(host):
         host.button(s[1], lambda s=s: _run(host, [s], s[0]))
     for s in ADAPTER_BUTTONS:
         host.button(s[1], lambda s=s: _run(host, [s], s[0]))
-    host.button("Hidden pages test (6 pages at once)", lambda: _run(host, [("bg_test", "Hidden pages test", step_bg_test)], "bg_test"))
     host.button("Page probe (enter a URL)", lambda: host.show(probe_screen))
     host.button("Show last result", lambda: host.show(result_screen))
     host.back_button("Back")
