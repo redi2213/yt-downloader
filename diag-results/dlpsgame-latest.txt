@@ -1,14 +1,15 @@
 DLPSGame links log
-2026-12-10 03:05:53 UTC
+2026-12-10 03:06:14 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.94 id=dlpsgame_links
 page: https://dlpsgame.com/dracamar-ps4-pkg/
 
 --- steps ---
-GET https://dlpsgame.com/dracamar-ps4-pkg/ -> HTTP 403, 5589 bytes
-  Cloudflare check on dlpsgame.com: retrying with the export cookie
-  cookie from export 2026-12-10_06-28-08: found, user agent from export
-GET https://dlpsgame.com/dracamar-ps4-pkg/ -> HTTP 403, 5587 bytes (cookie)
+  page read from the phone's browser view (105286 bytes)
+game page: Dracamar, 1 group(s)
+  cookie from export 2026-12-01_09-12-00: found, user agent from export
+GET https://downloadgameps3.net/archives/54338 -> HTTP 403, 5569 bytes (cookie)
 
 --- result ---
-FAILED: Cloudflare check on dlpsgame.com again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
+OK: 0 link(s) for Dracamar
+ CUSA58400 – EUR Game + Update 1.07 (Fix 5.05/6.72/7.xx/9.00/11.00/12.xx) | password: - | Cloudflare check on downloadgameps3.net again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
