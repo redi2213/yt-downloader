@@ -120,6 +120,19 @@ public class BrowserHelper {
         if (activity != null) activity.runOnUiThread(r);
     }
 
+    // ---- helpers for BgPages (hidden pages that load several links at once) ----
+    static String bgUa() { return ua; }
+
+    /** Puts a hidden page in the browser profile that is active, so it shares its cookies. */
+    static void bgProfile(WebView v) {
+        if (profileName.length() == 0 || !profileOkFlag) return;
+        try { WebViewCompat.setProfile(v, profileName); } catch (Throwable t) { }
+    }
+
+    static boolean bgIsAd(String host) {
+        try { return adBlock && host != null && isAdHost(host); } catch (Throwable t) { return false; }
+    }
+
     // ---- profiles: one WebView profile (androidx.webkit) per browser profile; each keeps its own cookies, local
     //      storage, cache and permissions. "" = the default profile (the data the browser had before profiles).
     private static String profileName = "";
