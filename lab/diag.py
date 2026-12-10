@@ -1201,6 +1201,8 @@ def build(host):
         host.button(s[1], lambda s=s: _run(host, [s], s[0]))
     for s in ADAPTER_BUTTONS:
         host.button(s[1], lambda s=s: _run(host, [s], s[0]))
+    _bg = ("bg_test", "Hidden pages test (6 pages at once)", step_bg_test)
+    host.button(_bg[1], lambda: _run(host, [_bg], _bg[0]))
     host.button("Page probe (enter a URL)", lambda: host.show(probe_screen))
     host.button("Show last result", lambda: host.show(result_screen))
     host.back_button("Back")
