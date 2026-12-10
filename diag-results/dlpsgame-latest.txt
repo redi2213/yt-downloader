@@ -1,11 +1,11 @@
 DLPSGame links log
-2026-12-10 08:34:15 UTC
+2026-12-10 08:41:32 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.97 id=dlpsgame_links
 page: https://dlpsgame.com/gray-dawn-ps4-pkg/
 
 --- steps ---
-GET https://dlpsgame.com/gray-dawn-ps4-pkg/ -> HTTP 403, 5664 bytes
+GET https://dlpsgame.com/gray-dawn-ps4-pkg/ -> HTTP 403, 5660 bytes
   Cloudflare check on dlpsgame.com: retrying with the export cookie
   using the cookie made by the phone's browser view
 GET https://dlpsgame.com/gray-dawn-ps4-pkg/ -> HTTP 200, 104200 bytes (cookie)
