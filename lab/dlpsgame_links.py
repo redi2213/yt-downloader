@@ -610,6 +610,15 @@ def _save_path(host, path, text):
 
 # ---- screens ----
 
+def _cf_cookie_done(host):
+    """Cloudflare cookie refreshed with no game link typed: nothing to search, so just say it is ready."""
+    host.title("Cloudflare cookie refreshed")
+    host.text("The cookie is saved in memory. Now run 'Refresh all links' (Saved games) or 'Get links' with a game link.")
+    host.status()
+    host.button("Saved games (%d)" % len(_saved(host)), lambda: host.replace(saved_screen))
+    host.back_button("Back")
+
+
 def build(host):
     _close_web()
     host.title("DLPSGame links (this phone)")
@@ -624,7 +633,8 @@ def build(host):
         pass
     host.button("Get links (this phone)", lambda: host.show(run, url.text.strip()))
     host.button("Refresh Cloudflare cookie + get links",
-                lambda: (CF.update(tries=0), host.show(cf_screen, url.text.strip(), "downloadgameps3.net", "https://downloadgameps3.net/")))
+                lambda: (CF.update(tries=0), host.show(cf_screen, url.text.strip(), "downloadgameps3.net", "https://downloadgameps3.net/",
+                                                       None if url.text.strip() else _cf_cookie_done)))
     host.button("Browse dlpsgame.com", lambda: host.show(browse_screen))
     host.button("Saved games (%d)" % len(_saved(host)), lambda: host.show(saved_screen))
     host.status()
