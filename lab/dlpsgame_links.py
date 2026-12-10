@@ -285,6 +285,23 @@ def parse_middle(html):
     return rows, password
 
 
+def middle_subpages(html, base):
+    """Newer middle pages only list one sub page per host (downloadgameps3.net/archives/<id>): [(label, url)]."""
+    a = (html or "").find("post-content")
+    z = (html or "").find("</main>")
+    body = html[a:z] if a >= 0 and z > a else (html or "")
+    out = []
+    for m in A_RE.finditer(body):
+        url = unwrap(anchor_href(_attrs(m.group(1))))
+        if not url.lower().startswith("http") or not _is_intermediate(url):
+            continue
+        if not re.search(r"/archives/\d+", url) or url.rstrip("/") == (base or "").rstrip("/"):
+            continue
+        if all(url != x[1] for x in out):
+            out.append((_text(m.group(2)) or "File", url))
+    return out[:12]
+
+
 def is_challenge(code, text):
     t = (text or "")[:6000]
     return "Just a moment" in t or "challenge-platform" in t or (code in (403, 503) and "cloudflare" in t.lower())
@@ -413,10 +430,24 @@ def collect(page, log):
                 continue
             if url not in middle:
                 try:
-                    r, pw = parse_middle(expand(_fetch(url, log, cache)))
+                    raw = expand(_fetch(url, log, cache))
+                    r, pw = parse_middle(raw)
+                    if not r:
+                        for slabel, surl in middle_subpages(raw, url):
+                            try:
+                                sr, spw = parse_middle(expand(_fetch(surl, log, cache)))
+                            except Fail as e2:
+                                problems.append(str(e2))
+                                continue
+                            log.append("  sub page %s: %d link(s)" % (slabel, len(sr)))
+                            for _l, hn, u in sr:
+                                if all(u != x[2] for x in r):
+                                    r.append((slabel, hn, u))
+                            pw = pw or spw
                     middle[url] = (r, pw, "")
                     log.append("  middle page %s: %d link(s)%s" % (_host(url), len(r), ", password found" if pw else ""))
                     if not r:
+                        WHD[url] = "<!-- middle page without links: %s -->\n%s" % (url, raw)
                         middle[url] = (r, pw, "no links found on the middle page")
                 except Fail as e:
                     middle[url] = ([], "", str(e))
