@@ -1724,6 +1724,17 @@ def direct_screen(host, hn, url):
         if st.get("dump"):          # cancelled by hand: still keep the last page seen
             _save_failed_dump(host, ad, st["dump"])
         host.back()
+    def reload_page():
+        # page stuck / check box never showed: load the same page again and give it a fresh time window
+        wv = W.get("web")
+        if wv is None or st["stop"]:
+            return
+        st.update({"t0": time.time(), "clicked": False, "last": 0.0, "ck": 0.0, "dump": None})
+        W["probe"] = None
+        W["dump"] = None
+        _ui(lambda: wv.loadUrl(url))
+        host.set_status("%s: reloading the page..." % hn)
+    host.button("Reload page", reload_page)
     host.button("Close window", cancel)
     anchor = host.back_button("Back (cancel)", to=cancel)
     _watch(host)
