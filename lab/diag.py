@@ -29,7 +29,7 @@ MAX_TOTAL = 24000
 _LAST = {"report": "", "saved": ""}
 _PROBE = {"page": "", "media": [], "cookies": ""}
 JOB_PATH = "diag-jobs/next.json"
-VERSION = "2026-12-09a"
+VERSION = "2026-12-10a"
 AUTO_ENV = "YTB_DIAG_AUTO"   # process-wide token of the running auto loop (survives plugin reload)
 POLL_S = 15                  # seconds between checks of diag-jobs/next.json
 
@@ -1022,6 +1022,66 @@ def step_ffmpeg_test(host, path="", video="", ss=5):
     return "\n".join(out)
 
 
+def step_bg_test(host, urls="", count=6):
+    """Hidden pages (BgPages): do several pages really load at the same time? urls = page addresses separated by
+    spaces or commas (for example the middle pages of 6 games); without urls: `count` copies of example.com."""
+    import threading
+    try:
+        from core import android_bg, bg_fetch
+        from kivy.clock import Clock
+    except Exception as e:
+        return "bg_fetch is not available in this app: %r" % (e,)
+    if not android_bg.supported():
+        return "BgPages is not in this APK: build the new APK first."
+    lst = [u for u in re.split(r"[\s,]+", str(urls or "")) if u.lower().startswith("http")]
+    n = max(1, min(12, int(count or 6)))
+    if not lst:
+        lst = ["https://example.com/?n=%d" % i for i in range(n)]
+    par = min(6, len(lst))
+    st = {"open": 0, "max": 0}
+
+    class B(android_bg.Backend):
+        def open(self, pid, url):
+            ok = android_bg.Backend.open(self, pid, url)
+            if ok:
+                st["open"] += 1
+                st["max"] = max(st["max"], st["open"])
+            return ok
+
+        def close(self, pid):
+            st["open"] = max(0, st["open"] - 1)
+            android_bg.Backend.close(self, pid)
+
+    rec = {}
+
+    def ready(u, h, el):
+        rec[u] = (round(el, 1), len(h), bg_fetch.html_title(h)[:50], h.lower().count("<a "))
+        return True
+
+    ev, box = threading.Event(), {}
+    fe = bg_fetch.Fetcher(lst, ready, B(), parallel=par, timeout=90.0, stuck=20.0,
+                          finished=lambda r: (box.update(r), ev.set()))
+    t0 = time.time()
+    Clock.schedule_once(lambda _dt: fe.start(), 0)
+    if not ev.wait(60 + 100 * ((len(lst) + par - 1) // par)):
+        Clock.schedule_once(lambda _dt: fe.stop(), 0)
+    took = time.time() - t0
+    out = ["pages: %d, parallel limit: %d" % (len(lst), par),
+           "most pages open at the same time: %d  (par = real parallel)" % st["max"],
+           "total time: %.1f s" % took, ""]
+    for u in lst:
+        if u in rec:
+            sec, size, title, links = rec[u]
+            out.append("OK  %5.1fs  %6d bytes  %3d links  [%s]  %s" % (sec, size, links, title, u[:90]))
+        else:
+            out.append("--  %s  %s" % ((box.get("failed") or {}).get(u, "not done"), u[:90]))
+    if box.get("challenge"):
+        out.append("")
+        out.append("Cloudflare check did not pass by itself: %s (open the Cloudflare button once, then run again)"
+                   % box["challenge"][:90])
+    return "\n".join(out)
+
+
 def _adapter_step(name):
     return lambda host: step_host_adapter(host, name)
 
@@ -1048,6 +1108,7 @@ ARG_STEPS = [
     ("rubika_media_info", "Rubika getMedia shape for any media id", step_rubika_media_info),
     ("js_scan", "Scan a page's JS chunks for a pattern", step_js_scan),
     ("js_save", "Save a slice of a page JS chunk to the repo", step_js_save),
+    ("bg_test", "Hidden pages test (several pages at the same time)", step_bg_test),
     ("host_adapter", "Host adapter test on a yt-exports folder", step_host_adapter),
 ] + ADAPTER_BUTTONS
 
