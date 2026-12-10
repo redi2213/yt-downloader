@@ -1,6 +1,55 @@
 {
  "url": "https://akirabox.to/downloads",
- "title": "(DLPSGAME.COM)-CUSA58400_OPOISSO893.rar · AkiraBox",
- "hooked": [],
+ "title": "(DLPSGAME.COM)-CUSA58027.rar · AkiraBox",
+ "hooked": [
+  {
+   "type": "xhr",
+   "method": "POST",
+   "url": "/cdn-cgi/rum?",
+   "status": 204,
+   "body": "{\"startTime\":1796870765633,\"pageloadId\":\"e0f535f1-30bf-4958-a7ff-1f15eb7649a9\",\"eventType\":1,\"nt\":\"navigate\",\"location\":\"https://akirabox.to/downloads\",\"versions\":{\"fl\":\"2024.11.0\",\"js\":\"2026.10.1\",\"timings\":2},\"bi\":{\"be\":\"Blink\",\"bev\":\"158\",\"bv\":\"158\"},\"memory\":{\"totalJSHeapSize\":27600000,\"usedJSHeapSize\":20500000,\"jsHeapSizeLimit\":2060000000},\"firstPaint\":0,\"firstContentfulPaint\":0,\"timingsV2\":{\"nextHopProtocol\":\"h3\",\"domainLookupStart\":12,\"domainLookupEnd\":12,\"connectStart\":12,\"connectEnd\":12,\"secureConnectionStart\":12,\"requestStart\":24,\"responseStart\":1531,\"responseEnd\":1945,\"domInteractive\":2085,\"domComplete\":2116,\"loadEventStart\":2116,\"loadEventEnd\":2116,\"finalResponseHeadersStart\":1531,\"firstInterimResponseStart\":0,\"transferSize\":16238,\"decodedBodySize\":61772},\"siteToken\":\"df8f3070843b4b34b68ef70db1f59345\",\"st\":2}",
+   "resp": ""
+  },
+  {
+   "type": "xhr",
+   "method": "POST",
+   "url": "/cdn-cgi/rum?",
+   "status": 204,
+   "body": "{\"startTime\":1796870765633,\"pageloadId\":\"e0f535f1-30bf-4958-a7ff-1f15eb7649a9\",\"n\":2,\"eventType\":1,\"nt\":\"navigate\",\"location\":\"https://akirabox.to/downloads\",\"versions\":{\"fl\":\"2024.11.0\",\"js\":\"2026.10.1\",\"timings\":2},\"bi\":{\"be\":\"Blink\",\"bev\":\"158\",\"bv\":\"158\"},\"memory\":{\"totalJSHeapSize\":27600000,\"usedJSHeapSize\":20500000,\"jsHeapSizeLimit\":2060000000},\"firstPaint\":2116,\"firstContentfulPaint\":2116,\"timingsV2\":{\"nextHopProtocol\":\"h3\",\"domainLookupStart\":12,\"domainLookupEnd\":12,\"connectStart\":12,\"connectEnd\":12,\"secureConnectionStart\":12,\"requestStart\":24,\"responseStart\":1531,\"responseEnd\":1945,\"domInteractive\":2085,\"domComplete\":2116,\"loadEventStart\":2116,\"loadEventEnd\":2116,\"finalResponseHeadersStart\":1531,\"firstInterimResponseStart\":0,\"transferSize\":16238,\"decodedBodySize\":61772},\"siteToken\":\"df8f3070843b4b34b68ef70db1f59345\",\"st\":2}",
+   "resp": ""
+  },
+  {
+   "type": "xhr",
+   "method": "POST",
+   "url": "/cdn-cgi/rum?",
+   "status": 204,
+   "body": "{\"startTime\":1796870765633,\"pageloadId\":\"e0f535f1-30bf-4958-a7ff-1f15eb7649a9\",\"n\":3,\"eventType\":1,\"nt\":\"navigate\",\"location\":\"https://akirabox.to/downloads\",\"versions\":{\"fl\":\"2024.11.0\",\"js\":\"2026.10.1\",\"timings\":2},\"bi\":{\"be\":\"Blink\",\"bev\":\"158\",\"bv\":\"158\"},\"memory\":{\"totalJSHeapSize\":27600000,\"usedJSHeapSize\":20500000,\"jsHeapSizeLimit\":2060000000},\"firstPaint\":2116,\"firstContentfulPaint\":2116,\"timingsV2\":{\"nextHopProtocol\":\"h3\",\"domainLookupStart\":12,\"domainLookupEnd\":12,\"connectStart\":12,\"connectEnd\":12,\"secureConnectionStart\":12,\"requestStart\":24,\"responseStart\":1531,\"responseEnd\":1945,\"domInteractive\":2085,\"domComplete\":2116,\"loadEventStart\":2116,\"loadEventEnd\":2116,\"finalResponseHeadersStart\":1531,\"firstInterimResponseStart\":0,\"transferSize\":16238,\"decodedBodySize\":61772},\"siteToken\":\"df8f3070843b4b34b68ef70db1f59345\",\"st\":2}",
+   "resp": ""
+  },
+  {
+   "type": "fetch",
+   "method": "GET",
+   "url": "https://akirabox.to/premium?_rsc=Axia0xM4aRdekXyH",
+   "status": 200,
+   "body": "",
+   "resp": "0:{\"f\":[[[\"\",{\"children\":[\"premium\",{\"children\":[\"__PAGE__\",{},\"$undefined\",\"$undefined\",4096]},\"$undefined\",\"$undefined\",4096]},\"$undefined\",\"$undefined\",4116],null,[null,null],true]],\"q\":\"\",\"i\":false,\"S\":false,\"h\":null,\"r\":\"$undefined\",\"b\":\"5gTMYlJNZyz5UEALG-GLD\"}\n"
+  },
+  {
+   "type": "fetch",
+   "method": "POST",
+   "url": "/api/files/gXeGObeAAzAa/view",
+   "status": 200,
+   "body": "",
+   "resp": "{\"ok\":true,\"views\":221}"
+  },
+  {
+   "type": "fetch",
+   "method": "GET",
+   "url": "https://akirabox.to/premium?_rsc=Yr0X7zozNN8ep39J",
+   "status": 200,
+   "body": "",
+   "resp": "1:\"$Sreact.fragment\"\n2:I[97367,[\"/_next/static/chunks/0jejhol9gnm08.js\",\"/_next/static/chunks/0wjkewfm4h-t9.js\"],\"ViewportBoundary\"]\n4:I[97367,[\"/_next/static/chunks/0jejhol9gnm08.js\",\"/_next/static/chunks/0wjkewfm4h-t9.js\"],\"MetadataBoundary\"]\n5:\"$Sreact.suspense\"\n0:{\"f\":[[[\"\",{\"children\":[\"premium\",{\"children\":[\"__PAGE__\",{},\"$undefined\",\"$undefined\",4096]},\"$undefined\",\"$undefined\",4096]},\"$undefined\",\"$undefined\",4116],null,[\"$\",\"$1\",\"h\",{\"children\":[null,[\"$\",\"$L2\",\"65sddpibH0zt8XR9DhU4vv\",{\"children\":\"$L3\"}],[\"$\",\"div\",\"65sddpibH0zt8XR9DhU4vm\",{\"hidden\":true,\"children\":[\"$\",\"$L4\",null,{\"children\":[\"$\",\"$5\",null,{\"name\":\"Next.Metadata\",\"children\":\"$L6\"}]}]}]]}],false]],\"q\":\"\",\"i\":false,\"S\":false,\"h\":null,\"r\":\"$undefined\",\"b\":\"5gTMYlJNZyz5UEALG-GLD\"}\n3:[[\"$\",\"meta\",\"0\",{\"charSet\":\"utf-8\"}],[\"$\",\"meta\",\"1\",{\"name\":\"viewport\",\"content\":\"width=device-width, initial-scale=1\"}]]\n7:I[27201,[\"/_next/static/chunks/0jejhol9gnm08.js\",\"/_next/static/chunks/0wjkewfm4h-t9.js\"],\"IconMark\"]\n6:[[\"$\",\"title\",\"0\",{\"children\":\"Plans & Premium · AkiraBox\"}],[\"$\",\"meta\",\"1\",{\"name\":\"description\",\"content\":\"Premium: downloads with no ads, captcha or waiting, and files kept for good once 100+ people download them. Webmaster: hotlinks and ad-free downloads for your own files. Pay by card or crypto.\"}],[\"$\",\"link\",\"2\",{\"rel\":\"manifest\",\"href\":\"/favicon/site.webmanifest\",\"crossOrigin\":\"$undefined\"}],[\"$\",\"meta\",\"3\",{\"property\":\"og:title\",\"content\":\"AkiraBox\"}],[\"$\",\"meta\",\"4\",{\"property\":\"og:description\",\"content\":\"Upload files and share instant download links with AkiraBox — a fast, secure file hosting platform.\"}],[\"$\",\"meta\",\"5\",{\"property\":\"og:url\",\"content\":\"https://akirabox.to\"}],[\"$\",\"meta\",\"6\",{\"property\":\"og:site_name\",\"content\":\"AkiraBox\"}],[\"$\",\"meta\",\"7\",{\"property\":\"og:type\",\"content\":\"website\"}],[\"$\",\"meta\",\"8\",{\"name\":\"twitter:card\",\"content\":\"summary\"}],[\"$\",\"meta\",\"9\",{\"name\":\"twitter:title\",\"content\":\"AkiraBox\"}],[\"$\",\"meta\",\"10\",{\"name\":\"twitter:description\",\"content\":\"Upload files and share instant download links with AkiraBox — a fast, secure file hosting platform.\"}],[\"$\",\"link\",\"11\",{\"rel\":\"icon\",\"href\":\"/favicon.ico?favicon.04wtb6e8ur1xh.ico\",\"sizes\":\"256x256\",\"type\":\"image/x-icon\"}],[\"$\",\"link\",\"12\",{\"rel\":\"icon\",\"href\":\"/favicon.ico\"}],[\"$\",\"link\",\"13\",{\"rel\":\"icon\",\"href\":\"/favicon/favicon-32x32.png\",\"sizes\":\"32x32\",\"type\":\"image/png\"}],[\"$\",\"link\",\"14\",{\"rel\":\"icon\",\"href\":\"/favicon/favicon-16x16.png\",\"sizes\":\"16x16\",\"type\":\"image/png\"}],[\"$\",\"link\",\"15\",{\"rel\":\"apple-touch-icon\",\"href\":\"/favicon/apple-touch-icon.png\",\"sizes\":\"180x180\"}],[\"$\",\"link\",\"16\",{\"rel\":\"mask-icon\",\"href\":\"/favicon/safari-pinned-tab.svg\",\"color\":\"#5bbad5\"}],[\"$\",\"$L7\",\"17\",{}]]\n"
+  }
+ ],
  "html": ""
 }
