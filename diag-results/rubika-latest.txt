@@ -1,20 +1,22 @@
 Rubika VOD log
-2026-11-27 10:30:47 UTC
+2026-12-10 21:52:34 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
-app_version=2.86 id=rubika_vod
-inputs: {"page": "https://vod.rubika.ir/media/297100", "season": "all", "episodes": "all", "quality": "master", "own_auth": false}
+app_version=2.97 id=rubika_vod
+inputs: {"page": "https://vod.rubika.ir/media/277405", "season": "all", "episodes": "all", "quality": "master", "own_auth": false}
 
 --- steps ---
 auth: saved from an earlier run
-media id 297100 | season=all episodes=all quality=master | your auth
-  getAccountInfo OK (2.4s) keys=[subscription_info,user_info]
+media id 277405 | season=all episodes=all quality=master | your auth
+  getAccountInfo try1 EXC getAccountInfo: ConnectionError HTTPSConnectionPool(host='rbvod30.iranlms.ir', port=443): Max retries exceeded with url: / (Caused by NewConnectionError("HTTPSConnection(host='rbvod30.iranlms.ir', port=443): Failed to establish a new connection: [Errno 111] Connection refused"))
+  getAccountInfo try2 EXC getAccountInfo: ConnectionError HTTPSConnectionPool(host='rbvod30.iranlms.ir', port=443): Max retries exceeded with url: / (Caused by NewConnectionError("HTTPSConnection(host='rbvod30.iranlms.ir', port=443): Failed to establish a new connection: [Errno 103] Software caused connection abort"))
+  getAccountInfo OK (0.8s) keys=[subscription_info,user_info]
   subscription_info: {"has_paid_subscription": false, "has_network_subscription": true, "network_subscription_type": "MTN"}
-  getMedia OK (3.0s) keys=[media]
-title=قسمت دوازدهم type=Episode
-series_id=290854 name=بچه‌ زرنگ: گروه نجات جنگل publish=-
-episode قسمت دوازدهم (id 297100)
-  getPlayInfo OK (1.4s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer20.iranlms.ir/play/st4/6b07aa639001501321cda51c/playlist.m3u8?token=<hidden>
+  getMedia OK (0.3s) keys=[media]
+title=تک درخت‌ها type=Movie
+series_id=- name=تک درخت‌ها publish=-
+episode تک درخت‌ها (id 277405)
+  getPlayInfo OK (0.4s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer11.iranlms.ir/play/st12/6a254bcbf5ddf953c3b7ac23/playlist.m3u8?token=<hidden>
 
 --- result ---
-OK: 1 link(s) for قسمت دوازدهم
-  قسمت دوازدهم | master | https://vodrbstreamer20.iranlms.ir/play/st4/6b07aa639001501321cda51c/playlist.m3u8?token=<hidden>
+OK: 1 link(s) for تک درخت‌ها
+  تک درخت‌ها | master | https://vodrbstreamer11.iranlms.ir/play/st12/6a254bcbf5ddf953c3b7ac23/playlist.m3u8?token=<hidden>
