@@ -1,0 +1,15 @@
+{
+ "url": "https://akirabox.to/downloads",
+ "title": "(DLPSGAME.COM)-CUSA60035.rar · AkiraBox",
+ "hooked": [
+  {
+   "type": "fetch",
+   "method": "GET",
+   "url": "https://akirabox.to/login?next=%2FRMKGJ0qkW31o%2Ffile&_rsc=QsY-ewnE7Pf5eVd2",
+   "status": 200,
+   "body": "",
+   "resp": "0:{\"f\":[[[\"\",{\"children\":[\"login\",{\"children\":[\"__PAGE__\",{},\"$undefined\",\"$undefined\",4096]},\"$undefined\",\"$undefined\",4096]},\"$undefined\",\"$undefined\",4116],null,[null,null],true]],\"q\":\"?next=%2FRMKGJ0qkW31o%2Ffile\",\"i\":false,\"S\":false,\"h\":null,\"r\":\"$undefined\",\"b\":\"5gTMYlJNZyz5UEALG-GLD\"}\n"
+  }
+ ],
+ "html": ""
+}
