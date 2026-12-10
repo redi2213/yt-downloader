@@ -947,7 +947,14 @@ def cf_screen(host, page, cf_host, cf_url, then=None):
     host.title("Cloudflare check")
     host.status()
     host.set_status("Opening the page in the in-app browser... (up to 90 s). If a checkbox shows, tap it.")
-    st = {"t0": 0.0, "grab": 0.0, "poll": 0.0, "reload": 0, "busy": False, "done": False}
+    st = {"t0": 0.0, "grab": 0.0, "poll": 0.0, "reload": 0, "busy": False, "done": False, "skip": False}
+
+    def skip(ctx):
+        """The user sees no check on the page: stop waiting for it and read the page now."""
+        st["skip"] = True
+        if not st["grab"]:
+            st["grab"] = st["poll"] = time.time()
+        ctx.say("Skipped the wait. Reading the page...")
 
     def tick(ctx):
         if st["done"] or st["busy"]:
@@ -991,7 +998,7 @@ def cf_screen(host, page, cf_host, cf_url, then=None):
                 ctx.load(cf_url)
                 ctx.say("The site opened %s. Opening the page again (%d)..." % (at or "/", st["reload"]))
                 return
-            if not rows and waited < 25:        # the page builds its link block with JS: wait for the host links
+            if not rows and waited < 25 and not st["skip"]:        # the page builds its link block with JS: wait for the host links
                 ctx.say("Check passed. Waiting for the host links... %d s" % waited)
                 return
             st["done"] = True
@@ -1006,7 +1013,8 @@ def cf_screen(host, page, cf_host, cf_url, then=None):
         ctx.read_html(got)
 
     host.back_button("Back", to=host.back)
-    host.after(0.3, lambda: bt.start(host.nav, cf_url, "Cloudflare", [], host.back, on_tick=tick, back_text="Cancel") or
+    host.after(0.3, lambda: bt.start(host.nav, cf_url, "Cloudflare", [("Skip wait", skip)], host.back, on_tick=tick, back_text="Cancel",
+                                  close_on_finish=True) or
                host.replace(_cf_screen_legacy, page, cf_host, cf_url))
 
 
