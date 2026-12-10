@@ -51,6 +51,7 @@ WV = {}               # host -> {"cookie", "ua"}: Cloudflare cookie made by this
 TL = threading.local()   # per-thread: Cloudflare block seen by the game this thread is reading
 BATCH_WORKERS = 3
 STORE_LOCK = threading.Lock()
+REFRESH = {"on": False, "done": set()}   # "Refresh all links" run (survives the Cloudflare resume)
 CF = {"need": None}   # (host, url) when a middle page was blocked by Cloudflare
 WHD = {}              # middle page url -> last HTML read from the browser view (debug copy, even without links)
 WH = {}               # middle page url -> its HTML, read from the phone's browser view (a plain GET gets HTTP 403)
@@ -1100,6 +1101,7 @@ def saved_screen(host, query=""):
     if todo:
         host.button("Get links for all (%d games)" % todo, lambda: host.show(batch_screen))
     if got:
+        host.button("Refresh all links (%d games)" % len(got), lambda: host.show(batch_screen, False, True))
         host.button("Copy all saved links (%d games)" % len(got), lambda: _copy_saved(host))
     host.status()
     needle = (query or "").lower()
@@ -1161,14 +1163,20 @@ def _copy_saved(host):
     host.set_status("Copied the links of %d game(s)" % sum(1 for it in _saved(host) if it.get("res")))
 
 
-def batch_screen(host, resumed=False):
+def batch_screen(host, resumed=False, refresh=False):
     """Several games at once (BATCH_WORKERS): read the page + middle pages and keep the links in the saved list."""
     _close_web()
-    todo = [it["url"] for it in _saved(host) if not it.get("res")]
-    host.title("Links for the whole list")
+    if not resumed:
+        REFRESH["on"], REFRESH["done"] = bool(refresh), set()
+    refresh = REFRESH["on"]
+    if refresh:
+        todo = [it["url"] for it in _saved(host) if it.get("res") and _skey(it["url"]) not in REFRESH["done"]]
+    else:
+        todo = [it["url"] for it in _saved(host) if not it.get("res")]
+    host.title("Refreshing all links" if refresh else "Links for the whole list")
     host.status()
     if not todo:
-        host.text("Every game in the list already has its links.")
+        host.text("All games are refreshed." if refresh else "Every game in the list already has its links.")
         host.back_button("Back")
         return
     st = {"stop": False}
@@ -1200,6 +1208,7 @@ def batch_screen(host, resumed=False):
                 if res and res["count"]:
                     with STORE_LOCK:
                         _store_res(host, u, res)
+                        REFRESH["done"].add(_skey(u))
                         out["ok"] += 1
                         out["n"] += 1
                         CF["tries"] = 0
@@ -1236,7 +1245,7 @@ def _batch_resume(host):
 
 
 def batch_done(host, data, err):
-    host.title("Links for the whole list")
+    host.title("Refreshing all links" if REFRESH["on"] else "Links for the whole list")
     if err or not data:
         host.text("Failed: %s" % err)
     else:
@@ -1244,7 +1253,8 @@ def batch_done(host, data, err):
         if data[3]:
             bad = bad + ["Stopped: the Cloudflare check did not pass. Open \"Refresh Cloudflare cookie + get links\" "
                          "(or a VPN on/off change) and run this again; finished games keep their links."]
-        host.text("Done: %d of %d game(s) have their links now.%s" % (ok, total, ("\n\nProblems:\n" + "\n".join(bad)) if bad else ""))
+        host.text(("Done: %d of %d game(s) refreshed (a failed game keeps its old links).%s" if REFRESH["on"] else
+                   "Done: %d of %d game(s) have their links now.%s") % (ok, total, ("\n\nProblems:\n" + "\n".join(bad)) if bad else ""))
     host.status()
     host.button("Open the saved list", lambda: host.replace(saved_screen))
     host.back_button("Back")
