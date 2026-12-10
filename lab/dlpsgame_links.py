@@ -781,12 +781,12 @@ def _cf_screen_legacy(host, page, cf_host, cf_url):
     host.every(2.0, tick)
 
 
-def cf_failed(host, page, cf_host, cf_url):
+def cf_failed(host, page, cf_host, cf_url, then=None):
     _close_web()
     host.title("Cloudflare check not passed")
     host.text("The check did not finish in 90 seconds. Try again (a VPN on/off change can help), "
               "or make a Full page export in the Browser.")
-    host.button("Try again", lambda: host.replace(cf_screen, page, cf_host, cf_url))
+    host.button("Try again", lambda: host.replace(cf_screen, page, cf_host, cf_url, then))
     host.back_button("Back")
 
 
@@ -804,12 +804,12 @@ def _bt_title(html):
     return H.unescape(m.group(1)).strip().lower() if m else ""
 
 
-def cf_screen(host, page, cf_host, cf_url):
+def cf_screen(host, page, cf_host, cf_url, then=None):
     """Passes the Cloudflare check in the IN-APP BROWSER (its cookies, ad and pop-up blocking, user agent), keeps the
     cookie and runs the link search again. An app without core/browser_tool uses the old separate view."""
     bt = _bt()
     if bt is None:
-        return _cf_screen_legacy(host, page, cf_host, cf_url)
+        return _cf_screen_legacy(host, page, cf_host, cf_url)    # legacy view always ends in a single-game run
     CF["tries"] = CF.get("tries", 0) + 1
     host.title("Cloudflare check")
     host.status()
@@ -831,7 +831,7 @@ def cf_screen(host, page, cf_host, cf_url):
                 ctx.say("Check passed. Reading the page...")
             elif el > 90:
                 st["done"] = True
-                ctx.finish(lambda: host.replace(cf_failed, page, cf_host, cf_url))
+                ctx.finish(lambda: host.replace(cf_failed, page, cf_host, cf_url, then))
             else:
                 ctx.say("Waiting for the check... %d s. Tap the checkbox if it shows." % el)
             return
@@ -869,7 +869,7 @@ def cf_screen(host, page, cf_host, cf_url):
                     WH[cf_url] = html
             ck2, ua2 = ctx.cookie(cf_url)
             WV[cf_host] = {"cookie": ck2, "ua": ua2 or UA}
-            ctx.finish(lambda: host.replace(run, page, True))
+            ctx.finish(lambda: host.replace(then) if then else host.replace(run, page, True))
         ctx.read_html(got)
 
     host.back_button("Back", to=host.back)
@@ -1125,7 +1125,7 @@ def _copy_saved(host):
     host.set_status("Copied the links of %d game(s)" % sum(1 for it in _saved(host) if it.get("res")))
 
 
-def batch_screen(host):
+def batch_screen(host, resumed=False):
     """One game after another: read the page + middle pages and keep the links in the saved list."""
     _close_web()
     todo = [it["url"] for it in _saved(host) if not it.get("res")]
@@ -1136,33 +1136,42 @@ def batch_screen(host):
         host.back_button("Back")
         return
     st = {"stop": False}
+    if not resumed:
+        CF["tries"] = 0
     host.set_status("Starting: %d game(s)..." % len(todo))
 
     def work():
-        ok, bad = 0, []
+        ok, bad, cf = 0, [], None
         for n, u in enumerate(todo, 1):
             if st["stop"]:
                 break
             name = u.rstrip("/").split("/")[-1][:45]
             host.set_status("%d/%d: %s" % (n, len(todo), name))
+            CF["need"] = None
+            st["cur"] = u
+            res, msg = None, ""
             try:
-                CF["need"] = None
                 res = collect(u, [])
-                if res["count"]:
-                    _store_res(host, u, res)
-                    ok += 1
-                else:
-                    bad.append("%s: no host links found" % name)
             except Exception as e:
                 msg = str(e) if isinstance(e, Fail) else "%s: %s" % (type(e).__name__, e)
-                bad.append("%s: %s" % (name, msg[:110]))
-                if "Cloudflare" in msg:
-                    bad.append("Stopped: pass Cloudflare with \"Refresh Cloudflare cookie + get links\", then run this again.")
-                    break
+            if res and res["count"]:
+                _store_res(host, u, res)
+                ok += 1
+                CF["tries"] = 0
+            elif CF["need"]:
+                # Cloudflare blocked this game: stop here, pass the check once in the browser, then continue the rest
+                cf = CF["need"]
+                break
+            else:
+                bad.append("%s: %s" % (name, (msg or "no host links found")[:110]))
             time.sleep(1.5)
-        return ok, bad, len(todo)
+        return ok, bad, len(todo), cf
 
     def done(data, err):
+        if (data and not err and data[3] and PythonJavaClass is not None and CF.get("tries", 0) < 3
+                and not st["stop"]):
+            host.replace(cf_screen, st.get("cur") or todo[0], data[3][0], data[3][1], lambda: host.replace(batch_screen, True))
+            return
         host.replace(batch_done, data, err)
     host.background(work, done=done)
     host.button("Stop", lambda: (st.update(stop=True), host.set_status("Stopping after this game...")))
@@ -1174,7 +1183,10 @@ def batch_done(host, data, err):
     if err or not data:
         host.text("Failed: %s" % err)
     else:
-        ok, bad, total = data
+        ok, bad, total = data[:3]
+        if data[3]:
+            bad = bad + ["Stopped: the Cloudflare check did not pass. Open \"Refresh Cloudflare cookie + get links\" "
+                         "(or a VPN on/off change) and run this again; finished games keep their links."]
         host.text("Done: %d of %d game(s) have their links now.%s" % (ok, total, ("\n\nProblems:\n" + "\n".join(bad)) if bad else ""))
     host.status()
     host.button("Open the saved list", lambda: host.replace(saved_screen))
