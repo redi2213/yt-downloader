@@ -200,6 +200,8 @@ def build(nav, items, title="Release History", back=None, extra=None, page=0, ha
         top.append(("APK and backups", on_apk))
     if paged and not bot and not apk and page == 0 and hasattr(nav, "show_arvan_files"):
         top.append(("Arvan files", nav.show_arvan_files))
+    if not bot and not apk and hasattr(nav, "show_watched_folders"):
+        top.append(("Watched folders (phone files)", nav.show_watched_folders))
     if top:
         tools_btn = Button(text="Tools", size_hint_y=None, height=BTN_H)
         tools_btn.bind(on_press=lambda i: dialogs.menu("Tools", [(t, f, False) for t, f in top]))
@@ -237,6 +239,7 @@ def build(nav, items, title="Release History", back=None, extra=None, page=0, ha
     list_box.bind(minimum_height=list_box.setter("height"))
     inner_width = content_width() - 2 * dp(8)
     phone = phone_files.index()    # files already on the phone (name + size)
+    scan_btn = Button(text="Scan phone files", size_hint_y=None, height=SMALL_BTN_H)
 
     def selected_items():
         return [items[i] for i in view if selected[i]]
@@ -509,6 +512,27 @@ def build(nav, items, title="Release History", back=None, extra=None, page=0, ha
                 halign="center"))
         changed()
 
+    def scan_phone(_inst=None):
+        """Release History: scan the watched folders now and mark the files already on the phone."""
+        phone_files.refresh_watched(force=True)
+        scan_btn.disabled = True
+        scan_btn.text = "Scanning phone..."
+        Clock.schedule_once(scan_poll, 0.2)
+
+    def scan_poll(*_args):
+        nonlocal phone
+        if phone_files.is_scanning():
+            scan_btn.disabled = True
+            scan_btn.text = f"Scanning phone... {phone_files.scanned_so_far()} files"
+            Clock.schedule_once(scan_poll, 0.3)
+            return
+        phone = phone_files.index()
+        shown = [i for i in compute_view() if i not in removed]
+        found = sum(1 for i in shown if phone.has(items[i].get("title"), items[i].get("size")))
+        scan_btn.disabled = False
+        scan_btn.text = f"Scan phone files  (on phone: {found} of {len(shown)})"
+        render_list()
+
     def cycle_type(_inst):
         state["type"] = (state["type"] + 1) % len(_TYPE_NAMES)
         type_btn.text = f"Type: {_TYPE_NAMES[state['type']]}"
@@ -522,6 +546,11 @@ def build(nav, items, title="Release History", back=None, extra=None, page=0, ha
     if not items:
         nav.add(Label(text="No files yet" if back else "No downloads yet", size_hint_y=None, height=BTN_H))
     else:
+        if not bot and not apk:
+            scan_btn.bind(on_press=scan_phone)
+            nav.add(scan_btn)
+            if phone_files.is_scanning():   # a scan started on open: mark the files when it ends
+                Clock.schedule_once(scan_poll, 0.3)
         search.bind(text=render_list)
         nav.add(search)
         type_btn.bind(on_press=cycle_type)

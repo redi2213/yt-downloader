@@ -74,9 +74,6 @@ def _downloads(nav):
                         size_hint_y=None, height=48)
     layout_btn.bind(on_press=lambda i: nav.toggle_save_subfolders())
     nav.add(layout_btn)
-    watched_btn = Button(text="Watched folders (files saved by other apps)", size_hint_y=None, height=48)
-    watched_btn.bind(on_press=lambda i: nav.show_watched_folders())
-    nav.add(watched_btn)
     after_names = {"ask": "Ask me to delete it from the release", "always": "Always delete it from the release",
                    "never": "Keep it in the release"}
     after_btn = Button(text=f"After a release download: {after_names[release_delete_prefs.mode()]}",

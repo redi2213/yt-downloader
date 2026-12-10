@@ -1,8 +1,8 @@
 {
  "api": 1,
- "app_version": "2.93",
- "built": "2026-12-09T05:59:51Z",
- "commit": "6b8ac2790eb7a05b4f7c20d7e24d1d85135d199e",
+ "app_version": "2.94",
+ "built": "2026-12-10T02:20:59Z",
+ "commit": "0e8d2ad59628c74e52f01c4b6a2b002bbf85d288",
  "files": {
   "api/appearance_prefs.py": {
    "sha256": "5a1ca22f309d592632557729e9eea4b7ffcfe5bd88b917ce7e1d8e461591dfa5",
@@ -249,8 +249,8 @@
    "size": 2591
   },
   "core/phone_files.py": {
-   "sha256": "e3ec46c1123f075da6be29d0feccfa8dc31bd38e699ca292776fea00f0b27850",
-   "size": 4883
+   "sha256": "1d6f248423a579977201e75a6bbcbd757ef201792b04e2e20ee679558d774ad5",
+   "size": 5587
   },
   "core/playlist_reports.py": {
    "sha256": "e77ec54304c5e11f582d2787a51d73b9c2d5225af7e61339ed79895d81c9e2e6",
@@ -397,8 +397,8 @@
    "size": 2888
   },
   "screens/history.py": {
-   "sha256": "c8ea486c46877faf92da888d86d3e56e1b3a410f4dde1365f7a2c4b8ceadfeff",
-   "size": 35354
+   "sha256": "99eb3cd14573d2013250c966c90fffc4fddf8ac40d478c5722d2afbd680635dc",
+   "size": 36762
   },
   "screens/home.py": {
    "sha256": "22bf9be4ff9fea2f1df13cb5e99d67fe67bf46c27d3054422b68dc883c355c7e",
@@ -461,8 +461,8 @@
    "size": 6516
   },
   "screens/settings.py": {
-   "sha256": "c8ceb8e0640403ce24341714767d35191a785e89c7f6b3af5c018c68a906683b",
-   "size": 14969
+   "sha256": "d2c42ba6a710ea0841db3e40cd5760f85dd8ce87a9d6e9a77d102410720da16c",
+   "size": 14770
   },
   "screens/share_chooser.py": {
    "sha256": "f7ecc5ccbe472d6d74db67a7e39389137347d265527e29bae50fca818909c6ea",
@@ -493,8 +493,8 @@
    "size": 1587
   },
   "screens/watched.py": {
-   "sha256": "b1333c05adc9afea5658927ffc03a71333b2f371ad526ea4e48e1a1cedb60947",
-   "size": 3092
+   "sha256": "45bc366ffecfd73259af3a474232ba5b1a78e41553ed0927a2fc5b44e9418051",
+   "size": 3070
   },
   "screens/youtube_download.py": {
    "sha256": "ed15dd5cc8250b8053b856ebf5b83f01ee26cb8b51e8087bc031efeb18328589",
@@ -636,5 +636,5 @@
  "kind": "app",
  "native_api": 1,
  "schema": 1,
- "version": "20261209.055951-6b8ac27"
+ "version": "20261210.022059-0e8d2ad"
 }
