@@ -1,14 +1,15 @@
 DLPSGame links log
-2026-12-10 03:23:12 UTC
+2026-12-10 03:23:40 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.94 id=dlpsgame_links
 page: https://dlpsgame.com/hyperspace-neptunia-unlimited-ps4-pkg/
 
 --- steps ---
-GET https://dlpsgame.com/hyperspace-neptunia-unlimited-ps4-pkg/ -> HTTP 403, 5670 bytes
-  Cloudflare check on dlpsgame.com: retrying with the export cookie
-  cookie from export 2026-12-10_06-28-08: found, user agent from export
-GET https://dlpsgame.com/hyperspace-neptunia-unlimited-ps4-pkg/ -> HTTP 403, 5670 bytes (cookie)
+  page read from the phone's browser view (107158 bytes)
+game page: Hyperspace Neptunia Unlimited, 1 group(s)
+  cookie from export 2026-12-01_09-12-00: found, user agent from export
+GET https://downloadgameps3.net/archives/54359 -> HTTP 403, 5567 bytes (cookie)
 
 --- result ---
-FAILED: Cloudflare check on dlpsgame.com again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
+OK: 0 link(s) for Hyperspace Neptunia Unlimited
+ Download Link Download by Desesperado3 Game (v1.03) (12.50+) | password: - | Cloudflare check on downloadgameps3.net again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
