@@ -1,0 +1,13 @@
+# Diagnostics (bg_test) 2026-12-10 08:22:05 UTC, diag.py v2026-12-10a
+
+## Hidden pages test (6 pages at once) (bg_test)
+pages: 6, parallel limit: 6
+most pages open at the same time: 6  (par = real parallel)
+total time: 2.5 s
+
+OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=0
+OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=1
+OK    2.5s    2008 bytes    1 links  [example domain]  https://example.com/?n=2
+OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=3
+OK    2.5s    2008 bytes    1 links  [example domain]  https://example.com/?n=4
+OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=5
