@@ -1,4 +1,4 @@
-"""Settings > Downloads > Watched folders: folders other apps save files in. The app only looks at
+"""Release History > Tools > Watched folders: folders other apps save files in. The app only looks at
 the file names and sizes there, to warn about a download that is already on the phone."""
 from kivy.clock import Clock
 from kivy.metrics import dp
@@ -59,4 +59,4 @@ def build(nav):
             Clock.schedule_once(poll, 1)
 
     poll()
-    nav.add(back_button(nav, to=lambda: nav.show_settings_section("downloads")))
+    nav.add(back_button(nav, to=nav.show_live_history))

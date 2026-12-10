@@ -13,7 +13,8 @@ TTL = 120
 MAX_FILES = 30000
 MAX_DEPTH = 12
 _SUFFIX = re.compile(r"\s\(\d+\)(?=\.[^./\\]*$|$)")
-_cache = {"files": [], "time": 0.0, "busy": False, "counts": {}}
+_cache = {"files": [], "time": 0.0, "busy": False, "counts": {}, "seen": 0}
+_COLS = ["document_id", "_display_name", "mime_type", "_size"]   # only these columns: a much faster query
 _DIR = "vnd.android.document/directory"
 
 
@@ -72,6 +73,11 @@ def is_scanning():
     return bool(_cache["busy"])
 
 
+def scanned_so_far():
+    """Files found so far by the scan that is running now (for a live counter)."""
+    return int(_cache["seen"])
+
+
 def folder_count(uri):
     """Files found in one watched folder (and all its sub folders) by the last scan."""
     return _cache["counts"].get(str(uri), 0)
@@ -86,6 +92,7 @@ def refresh_watched(force=False):
     if _cache["busy"] or (not force and time.time() - _cache["time"] < TTL):
         return
     _cache["busy"] = True
+    _cache["seen"] = 0
 
     def work():
         files = []
@@ -93,7 +100,7 @@ def refresh_watched(force=False):
         try:
             for folder in folders:
                 try:
-                    found = _scan_tree(folder["uri"], MAX_FILES - len(files))
+                    found = _scan_tree(folder["uri"], MAX_FILES - len(files), base=len(files))
                     counts[str(folder["uri"])] = len(found)
                     files.extend(found)
                 except Exception:
@@ -107,7 +114,7 @@ def refresh_watched(force=False):
     threading.Thread(target=work, daemon=True).start()
 
 
-def _scan_tree(tree_uri, cap, depth=MAX_DEPTH):
+def _scan_tree(tree_uri, cap, depth=MAX_DEPTH, base=0):
     """[(name, size, uri)] of the files inside a picked folder and ALL its sub folders (up to ``depth``
     levels), level by level so the sub folders are never skipped because the top one is big."""
     from jnius import autoclass
@@ -116,13 +123,21 @@ def _scan_tree(tree_uri, cap, depth=MAX_DEPTH):
     resolver = autoclass("org.kivy.android.PythonActivity").mActivity.getContentResolver()
     tree = Uri.parse(str(tree_uri))
     out = []
+    cols = [_COLS]   # falls back to all columns if a provider refuses the short list
     queue = [(Docs.getTreeDocumentId(tree), 0)]
     while queue and len(out) < cap:
         doc_id, level = queue.pop(0)
+        child = Docs.buildChildDocumentsUriUsingTree(tree, doc_id)
         try:
-            cursor = resolver.query(Docs.buildChildDocumentsUriUsingTree(tree, doc_id), None, None, None, None)
+            cursor = resolver.query(child, cols[0], None, None, None)
         except Exception:
-            continue
+            cursor = None
+            if cols[0] is not None:
+                cols[0] = None
+                try:
+                    cursor = resolver.query(child, None, None, None, None)
+                except Exception:
+                    cursor = None
         if cursor is None:
             continue
         try:
@@ -137,6 +152,7 @@ def _scan_tree(tree_uri, cap, depth=MAX_DEPTH):
                 else:
                     where = str(Docs.buildDocumentUriUsingTree(tree, cursor.getString(id_i)).toString())
                     out.append((str(cursor.getString(name_i)), int(cursor.getLong(size_i)), where))
+                    _cache["seen"] = base + len(out)
         finally:
             cursor.close()
     return out
