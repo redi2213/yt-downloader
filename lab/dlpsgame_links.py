@@ -49,7 +49,7 @@ TAG_RE = re.compile(r"<[^>]+>")
 W = {"web": None, "keep": [], "watch": None, "err": None, "title": "", "ua": "", "gen": 0}
 WV = {}               # host -> {"cookie", "ua"}: Cloudflare cookie made by this phone's WebView
 TL = threading.local()   # per-thread: Cloudflare block seen by the game this thread is reading
-BATCH_WORKERS = 3
+BATCH_WORKERS = 6
 STORE_LOCK = threading.Lock()
 REFRESH = {"on": False, "done": set()}   # "Refresh all links" run (survives the Cloudflare resume)
 CF = {"need": None}   # (host, url) when a middle page was blocked by Cloudflare
@@ -1332,7 +1332,7 @@ def batch_screen(host, resumed=False, refresh=False):
                         out["n"] += 1
                         out["bad"].append("%s: %s" % (name, (msg or "no host links found")[:110]))
                 host.set_status("%d/%d done (%d at a time)" % (out["n"], len(todo), BATCH_WORKERS))
-                time.sleep(1.0)
+                time.sleep(0.4)
 
         with ThreadPoolExecutor(max_workers=BATCH_WORKERS) as ex:
             for _ in range(BATCH_WORKERS):
