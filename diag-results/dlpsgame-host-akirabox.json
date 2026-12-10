@@ -1,47 +1,6 @@
 {
- "url": "https://akirabox.to/downloads",
- "title": "(DLPSGAME.COM)-CUSA58400_OPOISSO893.rar · AkiraBox",
- "hooked": [
-  {
-   "type": "xhr",
-   "method": "POST",
-   "url": "/cdn-cgi/rum?",
-   "status": 204,
-   "body": "{\"startTime\":1796872926300,\"pageloadId\":\"473d88b3-430b-454f-a71f-8a8aab12413b\",\"eventType\":1,\"nt\":\"navigate\",\"location\":\"https://akirabox.to/downloads\",\"versions\":{\"fl\":\"2024.11.0\",\"js\":\"2026.10.1\",\"timings\":2},\"bi\":{\"be\":\"Blink\",\"bev\":\"158\",\"bv\":\"158\"},\"memory\":{\"totalJSHeapSize\":15200000,\"usedJSHeapSize\":13400000,\"jsHeapSizeLimit\":2060000000},\"firstPaint\":0,\"firstContentfulPaint\":0,\"timingsV2\":{\"nextHopProtocol\":\"h2\",\"domainLookupStart\":7,\"domainLookupEnd\":7,\"connectStart\":7,\"connectEnd\":7,\"secureConnectionStart\":7,\"requestStart\":486,\"responseStart\":1342,\"responseEnd\":1374,\"domInteractive\":1498,\"domComplete\":1525,\"loadEventStart\":1525,\"loadEventEnd\":1525,\"finalResponseHeadersStart\":1342,\"firstInterimResponseStart\":0,\"transferSize\":16249,\"decodedBodySize\":61860},\"siteToken\":\"df8f3070843b4b34b68ef70db1f59345\",\"st\":2}",
-   "resp": ""
-  },
-  {
-   "type": "xhr",
-   "method": "POST",
-   "url": "/cdn-cgi/rum?",
-   "status": 204,
-   "body": "{\"startTime\":1796872926300,\"pageloadId\":\"473d88b3-430b-454f-a71f-8a8aab12413b\",\"n\":2,\"eventType\":1,\"nt\":\"navigate\",\"location\":\"https://akirabox.to/downloads\",\"versions\":{\"fl\":\"2024.11.0\",\"js\":\"2026.10.1\",\"timings\":2},\"bi\":{\"be\":\"Blink\",\"bev\":\"158\",\"bv\":\"158\"},\"memory\":{\"totalJSHeapSize\":15200000,\"usedJSHeapSize\":13400000,\"jsHeapSizeLimit\":2060000000},\"firstPaint\":1532,\"firstContentfulPaint\":1532,\"timingsV2\":{\"nextHopProtocol\":\"h2\",\"domainLookupStart\":7,\"domainLookupEnd\":7,\"connectStart\":7,\"connectEnd\":7,\"secureConnectionStart\":7,\"requestStart\":486,\"responseStart\":1342,\"responseEnd\":1374,\"domInteractive\":1498,\"domComplete\":1525,\"loadEventStart\":1525,\"loadEventEnd\":1525,\"finalResponseHeadersStart\":1342,\"firstInterimResponseStart\":0,\"transferSize\":16249,\"decodedBodySize\":61860},\"siteToken\":\"df8f3070843b4b34b68ef70db1f59345\",\"st\":2}",
-   "resp": ""
-  },
-  {
-   "type": "xhr",
-   "method": "POST",
-   "url": "/cdn-cgi/rum?",
-   "status": 204,
-   "body": "{\"startTime\":1796872926300,\"pageloadId\":\"473d88b3-430b-454f-a71f-8a8aab12413b\",\"n\":3,\"eventType\":1,\"nt\":\"navigate\",\"location\":\"https://akirabox.to/downloads\",\"versions\":{\"fl\":\"2024.11.0\",\"js\":\"2026.10.1\",\"timings\":2},\"bi\":{\"be\":\"Blink\",\"bev\":\"158\",\"bv\":\"158\"},\"memory\":{\"totalJSHeapSize\":15200000,\"usedJSHeapSize\":13400000,\"jsHeapSizeLimit\":2060000000},\"firstPaint\":1532,\"firstContentfulPaint\":1532,\"timingsV2\":{\"nextHopProtocol\":\"h2\",\"domainLookupStart\":7,\"domainLookupEnd\":7,\"connectStart\":7,\"connectEnd\":7,\"secureConnectionStart\":7,\"requestStart\":486,\"responseStart\":1342,\"responseEnd\":1374,\"domInteractive\":1498,\"domComplete\":1525,\"loadEventStart\":1525,\"loadEventEnd\":1525,\"finalResponseHeadersStart\":1342,\"firstInterimResponseStart\":0,\"transferSize\":16249,\"decodedBodySize\":61860},\"siteToken\":\"df8f3070843b4b34b68ef70db1f59345\",\"st\":2}",
-   "resp": ""
-  },
-  {
-   "type": "fetch",
-   "method": "POST",
-   "url": "/api/files/0JgG7AaxK3oY/view",
-   "status": 200,
-   "body": "",
-   "resp": "{\"ok\":true,\"views\":191}"
-  },
-  {
-   "type": "fetch",
-   "method": "GET",
-   "url": "https://akirabox.to/premium?_rsc=EoKN0I1Zg3sQMv7o",
-   "status": 200,
-   "body": "",
-   "resp": "0:{\"f\":[[[\"\",{\"children\":[\"premium\",{\"children\":[\"__PAGE__\",{},\"$undefined\",\"$undefined\",4096]},\"$undefined\",\"$undefined\",4096]},\"$undefined\",\"$undefined\",4116],null,[null,null],true]],\"q\":\"\",\"i\":false,\"S\":false,\"h\":null,\"r\":\"$undefined\",\"b\":\"5gTMYlJNZyz5UEALG-GLD\"}\n"
-  }
- ],
+ "url": "https://akirabox.to/gXeGObeAAzAa/file",
+ "title": "",
+ "hooked": [],
  "html": ""
 }
