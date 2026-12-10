@@ -1,8 +1,8 @@
 {
  "api": 1,
- "app_version": "2.94",
- "built": "2026-12-10T04:07:06Z",
- "commit": "0b990cbb261f63d5bea88da4b2f676bb13c92c94",
+ "app_version": "2.95",
+ "built": "2026-12-10T07:44:11Z",
+ "commit": "2977197ccf4eb9cb64d932a6eef708a98edcc985",
  "files": {
   "api/appearance_prefs.py": {
    "sha256": "5a1ca22f309d592632557729e9eea4b7ffcfe5bd88b917ce7e1d8e461591dfa5",
@@ -145,8 +145,8 @@
    "size": 6470
   },
   "core/browser_tool.py": {
-   "sha256": "b6fb026db5d4c065074b566ebc3047d07f048ffdbae64ce2e7a01db455857560",
-   "size": 4834
+   "sha256": "3efd1b77857d0d9bc0e348f928763d03052602ce390897cd7045ebfee0258c8b",
+   "size": 6196
   },
   "core/cron_text.py": {
    "sha256": "c26f4cdb990f69635fa785619a52ccc9a96807b45de393870aacba22d4e443c4",
@@ -640,5 +640,5 @@
  "kind": "app",
  "native_api": 1,
  "schema": 1,
- "version": "20261210.040706-0b990cb"
+ "version": "20261210.074411-2977197"
 }

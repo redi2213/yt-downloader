@@ -18,17 +18,18 @@ Close button ends it.
 """
 import time
 
-_S = {"session": None}
+_S = {"session": None, "made": []}      # made = ids of the tabs tools opened (oldest first)
 
 
 class Session:
-    def __init__(self, tool, tab_id, buttons, return_to, on_tick, back_text):
+    def __init__(self, tool, tab_id, buttons, return_to, on_tick, back_text, close_on_finish=False):
         self.tool = str(tool or "Tool")
         self.tab_id = tab_id
         self.buttons = list(buttons or [])
         self.return_to = return_to
         self.on_tick = on_tick
         self.back_text = str(back_text or "Back to tool")
+        self.close_on_finish = bool(close_on_finish)
         self.done = False
 
 
@@ -40,19 +41,43 @@ def supported():
         return False
 
 
-def start(nav, url, title, buttons, return_to, on_tick=None, back_text="Back to tool"):
+def _make_room(nav, st):
+    """The tab limit is reached: close the oldest tab a tool opened (else the oldest tab that is not shown), so the
+    tool page always gets a tab of its own and never replaces the page of another tab."""
+    ts = st.tabs
+    ids = [t["id"] for t in ts.tabs if t["id"] != ts.active]
+    mine = [i for i in _S["made"] if i in ids]
+    pick = mine[0] if mine else (ids[0] if ids else None)
+    if pick is None:
+        return False
+    ts.close(pick)
+    _S["made"] = [i for i in _S["made"] if i != pick]
+    try:
+        if getattr(nav, "browser", None) is not None:
+            nav.browser.forget_tab(pick)
+    except Exception:
+        pass
+    return True
+
+
+def start(nav, url, title, buttons, return_to, on_tick=None, back_text="Back to tool", close_on_finish=False):
     """Opens ``url`` in a new browser tab with the tool row. False when the browser can not be used (the tool
-    then keeps its own way)."""
+    then keeps its own way). ``close_on_finish``: the tab is closed when the session ends (a tab only made to
+    pass a check)."""
     if not supported():
         return False
     try:
         from services import browser_service
         st = browser_service.state()
+        if st.tabs.full():
+            _make_room(nav, st)
         tab = st.tabs.new(url)
         fresh = tab is not None
-        if tab is None:                     # the tab limit is reached: the page opens in the tab that is open
+        if tab is None:                     # no tab could be freed: the page opens in the tab that is open
             tab = st.tabs.current()
-        _S["session"] = Session(title, tab["id"], buttons, return_to, on_tick, back_text)
+        else:
+            _S["made"] = (_S["made"] + [tab["id"]])[-40:]
+        _S["session"] = Session(title, tab["id"], buttons, return_to, on_tick, back_text, close_on_finish)
         st.flush()
         if fresh:
             nav.show_browser()
@@ -138,6 +163,13 @@ class Ctx:
         s.done = True
         if _S["session"] is s:
             _S["session"] = None
+        if s.close_on_finish:
+            try:
+                self._state.tabs.close(s.tab_id)
+                _S["made"] = [i for i in _S["made"] if i != s.tab_id]
+                self.br.forget_tab(s.tab_id)
+            except Exception:
+                pass
         try:
             self._state.flush()
         except Exception:
