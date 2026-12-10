@@ -458,8 +458,94 @@ def collect(page, log):
             password = password or pw
             note = note or err
         out.append({"title": g["title"], "rows": rows, "password": password, "note": note})
+    try:
+        group_sizes(out, log)
+    except Exception as e:
+        log.append("sizes failed: %s: %s" % (type(e).__name__, e))
     return {"title": title, "groups": out, "problems": problems, "page": page, "meta": parse_meta(html),
-            "count": sum(len(g["rows"]) for g in out)}
+            "count": sum(len(g["rows"]) for g in out), "size_text": size_text(out)}
+
+
+# ---- size from the host pages ----
+SIZE_PREF = ("akirabox", "rootz", "datanodes", "vikingfile")
+_UNIT = {"KB": 1024, "MB": 1024 ** 2, "GB": 1024 ** 3, "TB": 1024 ** 4}
+
+
+def _to_bytes(num, unit):
+    try:
+        return int(float(num.replace(",", "")) * _UNIT[unit.upper()])
+    except Exception:
+        return 0
+
+
+def fmt_size(n):
+    if n >= 1024 ** 3:
+        return "%.2f GB" % (n / 1024 ** 3)
+    if n >= 1024 ** 2:
+        return "%.0f MB" % (n / 1024 ** 2)
+    return "%.0f KB" % (n / 1024)
+
+
+def host_size(url):
+    """File size in bytes read from a file-host page with one plain GET (0 = unknown)."""
+    hn = _host(url)
+    hdr = {"User-Agent": UA, "Accept-Language": "en"}
+    if "rootz" in hn:
+        m = re.search(r"/d/([\w-]+)", url)
+        if m:
+            code, txt = _http("GET", "https://www.rootz.so/api/files/download-by-short?shortId=" + m.group(1), hdr)
+            m2 = re.search(r'"size"\s*:\s*(\d{4,})', txt) if code == 200 else None
+            if m2:
+                return int(m2.group(1))
+    code, txt = _http("GET", url, hdr)
+    if code != 200:
+        return 0
+    m = re.search(r'data-scan-size="([\d.,]+)\s*(KB|MB|GB|TB)"', txt, re.I)
+    if not m:
+        m = re.search(r'(?:property="og:description"|name="description")\s+content="[^"]*?([\d.,]+)\s*(KB|MB|GB|TB)\b',
+                      txt, re.I)
+    if m:
+        return _to_bytes(m.group(1), m.group(2))
+    m = re.search(r'\\?"size\\?":(\d{5,})', txt)
+    return int(m.group(1)) if m else 0
+
+
+def group_sizes(groups, log):
+    """Each group gets g["size"] (bytes) from the first host whose every link gives a size."""
+    for g in groups:
+        g["size"] = 0
+        for key in SIZE_PREF:
+            sel = [r for r in g["rows"] if key in _host(r[2])]
+            if not sel:
+                continue
+            tot = 0
+            for r in sel:
+                try:
+                    n = host_size(r[2])
+                except Exception as e:
+                    n = 0
+                    log.append("  size %s: %s: %s" % (key, type(e).__name__, e))
+                if not n:
+                    tot = 0
+                    break
+                tot += n
+            if tot:
+                g["size"] = tot
+                log.append("  size from %s: %s (%s)" % (key, fmt_size(tot), g["title"][:40]))
+                break
+
+
+def size_text(groups):
+    by = {}
+    for g in groups:
+        if g.get("size"):
+            k = kind_of(g["title"])
+            by[k] = by.get(k, 0) + g["size"]
+    if not by:
+        return ""
+    if list(by) == ["Game"]:
+        return fmt_size(by["Game"])
+    return " + ".join("%s %s" % (k, fmt_size(by[k])) for k in ("Game", "Update", "DLC") if k in by)
 
 
 # ---- log ----
@@ -1134,7 +1220,8 @@ def saved_screen(host, query=""):
     elif not shown:
         host.text("Nothing matches.")
     for it in shown[:25]:
-        meta = " | ".join(x for x in (it.get("id"), it.get("version"), it.get("size"),
+        meta = " | ".join(x for x in (it.get("id"), it.get("version"),
+                                       (it.get("res") or {}).get("size_text") or it.get("size"),
                                        SAVED_NAME.get(it.get("state"), "Added")) if x)
         host.text("%s\n%s" % (it.get("title") or "Game", meta))
         u = it.get("url")
@@ -1904,6 +1991,8 @@ def show_results(host, res, report, saved):
     _close_web()
     host.title("%s (%d link)" % (res["title"], res["count"]))
     host.text(saved)
+    if res.get("size_text"):
+        host.text("Size: " + res["size_text"])
     allrows = [r for g in res["groups"] for r in g["rows"]]
     full = "\n".join("%s | %s | %s" % r for r in allrows)
     urls = "\n".join(r[2] for r in allrows)
