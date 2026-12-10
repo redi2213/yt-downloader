@@ -1,6 +1,15 @@
 {
  "url": "https://akirabox.to/downloads",
- "title": "(DLPSGAME.COM)-CUSA58400_OPOISSO893.rar · AkiraBox",
- "hooked": [],
+ "title": "(DLPSGAME.COM)-CUSA27531.part1.rar · AkiraBox",
+ "hooked": [
+  {
+   "type": "fetch",
+   "method": "GET",
+   "url": "https://akirabox.to/premium?_rsc=0Q2mCXsSE3FFpRsM",
+   "status": 200,
+   "body": "",
+   "resp": "1:\"$Sreact.fragment\"\n2:I[97367,[\"/_next/static/chunks/0jejhol9gnm08.js\",\"/_next/static/chunks/0wjkewfm4h-t9.js\"],\"ViewportBoundary\"]\n4:I[97367,[\"/_next/static/chunks/0jejhol9gnm08.js\",\"/_next/static/chunks/0wjkewfm4h-t9.js\"],\"MetadataBoundary\"]\n5:\"$Sreact.suspense\"\n0:{\"f\":[[[\"\",{\"children\":[\"premium\",{\"children\":[\"__PAGE__\",{},\"$undefined\",\"$undefined\",4096]},\"$undefined\",\"$undefined\",4096]},\"$undefined\",\"$undefined\",4116],null,[\"$\",\"$1\",\"h\",{\"children\":[null,[\"$\",\"$L2\",\"Rat43dbabO9JXrEra117Sv\",{\"children\":\"$L3\"}],[\"$\",\"div\",\"Rat43dbabO9JXrEra117Sm\",{\"hidden\":true,\"children\":[\"$\",\"$L4\",null,{\"children\":[\"$\",\"$5\",null,{\"name\":\"Next.Metadata\",\"children\":\"$L6\"}]}]}]]}],false]],\"q\":\"\",\"i\":false,\"S\":false,\"h\":null,\"r\":\"$undefined\",\"b\":\"5gTMYlJNZyz5UEALG-GLD\"}\n3:[[\"$\",\"meta\",\"0\",{\"charSet\":\"utf-8\"}],[\"$\",\"meta\",\"1\",{\"name\":\"viewport\",\"content\":\"width=device-width, initial-scale=1\"}]]\n7:I[27201,[\"/_next/static/chunks/0jejhol9gnm08.js\",\"/_next/static/chunks/0wjkewfm4h-t9.js\"],\"IconMark\"]\n6:[[\"$\",\"title\",\"0\",{\"children\":\"Plans & Premium · AkiraBox\"}],[\"$\",\"meta\",\"1\",{\"name\":\"description\",\"content\":\"Premium: downloads with no ads, captcha or waiting, and files kept for good once 100+ people download them. Webmaster: hotlinks and ad-free downloads for your own files. Pay by card or crypto.\"}],[\"$\",\"link\",\"2\",{\"rel\":\"manifest\",\"href\":\"/favicon/site.webmanifest\",\"crossOrigin\":\"$undefined\"}],[\"$\",\"meta\",\"3\",{\"property\":\"og:title\",\"content\":\"AkiraBox\"}],[\"$\",\"meta\",\"4\",{\"property\":\"og:description\",\"content\":\"Upload files and share instant download links with AkiraBox — a fast, secure file hosting platform.\"}],[\"$\",\"meta\",\"5\",{\"property\":\"og:url\",\"content\":\"https://akirabox.to\"}],[\"$\",\"meta\",\"6\",{\"property\":\"og:site_name\",\"content\":\"AkiraBox\"}],[\"$\",\"meta\",\"7\",{\"property\":\"og:type\",\"content\":\"website\"}],[\"$\",\"meta\",\"8\",{\"name\":\"twitter:card\",\"content\":\"summary\"}],[\"$\",\"meta\",\"9\",{\"name\":\"twitter:title\",\"content\":\"AkiraBox\"}],[\"$\",\"meta\",\"10\",{\"name\":\"twitter:description\",\"content\":\"Upload files and share instant download links with AkiraBox — a fast, secure file hosting platform.\"}],[\"$\",\"link\",\"11\",{\"rel\":\"icon\",\"href\":\"/favicon.ico?favicon.04wtb6e8ur1xh.ico\",\"sizes\":\"256x256\",\"type\":\"image/x-icon\"}],[\"$\",\"link\",\"12\",{\"rel\":\"icon\",\"href\":\"/favicon.ico\"}],[\"$\",\"link\",\"13\",{\"rel\":\"icon\",\"href\":\"/favicon/favicon-32x32.png\",\"sizes\":\"32x32\",\"type\":\"image/png\"}],[\"$\",\"link\",\"14\",{\"rel\":\"icon\",\"href\":\"/favicon/favicon-16x16.png\",\"sizes\":\"16x16\",\"type\":\"image/png\"}],[\"$\",\"link\",\"15\",{\"rel\":\"apple-touch-icon\",\"href\":\"/favicon/apple-touch-icon.png\",\"sizes\":\"180x180\"}],[\"$\",\"link\",\"16\",{\"rel\":\"mask-icon\",\"href\":\"/favicon/safari-pinned-tab.svg\",\"color\":\"#5bbad5\"}],[\"$\",\"$L7\",\"17\",{}]]\n"
+  }
+ ],
  "html": ""
 }
