@@ -1,19 +1,14 @@
 DLPSGame links log
-2026-12-10 03:21:59 UTC
+2026-12-10 03:23:12 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.94 id=dlpsgame_links
-page: https://dlpsgame.com/dracamar-ps4-pkg/
+page: https://dlpsgame.com/hyperspace-neptunia-unlimited-ps4-pkg/
 
 --- steps ---
-  page read from the phone's browser view (105653 bytes)
-game page: Dracamar, 1 group(s)
-  page read from the phone's browser view (13803 bytes)
-  middle page downloadgameps3.net: 4 link(s), password found
+GET https://dlpsgame.com/hyperspace-neptunia-unlimited-ps4-pkg/ -> HTTP 403, 5670 bytes
+  Cloudflare check on dlpsgame.com: retrying with the export cookie
+  cookie from export 2026-12-10_06-28-08: found, user agent from export
+GET https://dlpsgame.com/hyperspace-neptunia-unlimited-ps4-pkg/ -> HTTP 403, 5670 bytes (cookie)
 
 --- result ---
-OK: 4 link(s) for Dracamar
- CUSA58400 – EUR Game + Update 1.07 (Fix 5.05/6.72/7.xx/9.00/11.00/12.xx) | password: (DLPSGAME.COM) | ok
-   Akia | AkiraBox | https://akirabox.to/0JgG7AaxK3oY/file
-   Rootz | Rootz | https://www.rootz.so/d/1TPbxw
-   Viki | VikingFile | https://vikingfile.com/f/GaEHVmS7bU
-   Data | DataNodes | https://datanodes.to/5udwd0noc87i/(DLPSGAME.COM)-CUSA58400_OPOISSO893.rar
+FAILED: Cloudflare check on dlpsgame.com again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
