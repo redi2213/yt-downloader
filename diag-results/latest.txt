@@ -1,11 +1,13 @@
-# Diagnostics (bg_test) 2026-12-10 08:12:42 UTC, diag.py v2026-12-10a
+# Diagnostics (bg_test) 2026-12-10 08:22:05 UTC, diag.py v2026-12-10a
 
 ## Hidden pages test (6 pages at once) (bg_test)
-BgPages is not usable in this APK.
+pages: 6, parallel limit: 6
+most pages open at the same time: 6  (par = real parallel)
+total time: 2.5 s
 
-app version: 2.96  installed/updated: 2026-12-10 07:59:27
-org.redi2213.ytbridge.BrowserHelper: found
-org.redi2213.ytbridge.BgPages: JavaException: JVM exception occurred: java.lang.ClassNotFoundException: org.redi2213.ytbridge.BgPages
-java.lang.ClassNotFoundException: org.redi2213.ytbridge.BgPages
-
-(Last build with BgPages: 2026-12-10 04:08 UTC; if 'installed/updated' is older than that, the new APK is not installed yet.)
+OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=0
+OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=1
+OK    2.5s    2008 bytes    1 links  [example domain]  https://example.com/?n=2
+OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=3
+OK    2.5s    2008 bytes    1 links  [example domain]  https://example.com/?n=4
+OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=5
