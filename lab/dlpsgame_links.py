@@ -914,9 +914,32 @@ def cf_screen(host, page, cf_host, cf_url, then=None):
                host.replace(_cf_screen_legacy, page, cf_host, cf_url))
 
 
-def browse_screen(host):
+def open_page_screen(host, url):
+    """'Open page' of a saved game: ask where to open it - the in-app browser (with the tool row) or another app."""
+    host.title("Open page")
+    host.text(url)
+    host.button("In-app browser", lambda: host.replace(browse_screen, url))
+    host.button("Other app on this phone", lambda: _open_with_apps(host, url))
+    host.back_button("Back")
+
+
+def _open_with_apps(host, url):
+    """Android 'Open with' list of the apps that support the link; plain open_url when that is not possible."""
+    try:
+        from jnius import autoclass, cast
+        act = autoclass("org.kivy.android.PythonActivity").mActivity
+        Intent = autoclass("android.content.Intent")
+        Uri = autoclass("android.net.Uri")
+        jstr = autoclass("java.lang.String")
+        view = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+        act.startActivity(Intent.createChooser(view, cast("java.lang.CharSequence", jstr("Open with"))))
+    except Exception:
+        host.open_url(url)
+
+
+def browse_screen(host, start_url=None):
     """dlpsgame.com in the IN-APP BROWSER: open a game, then 'Get links of this page' / 'Add to saved list' in the tool
-    row under the browser bar. 'Back to tool' returns here."""
+    row under the browser bar. 'Back to tool' returns here. start_url opens that page first (saved list 'Open page')."""
     bt = _bt()
     if bt is None:
         return _browse_screen_legacy(host)
@@ -958,7 +981,7 @@ def browse_screen(host):
         ctx.read_html(put)
 
     host.back_button("Back", to=host.back)
-    start = W.get("last") or BROWSE_URL
+    start = start_url or W.get("last") or BROWSE_URL
     host.after(0.3, lambda: bt.start(host.nav, start, "DLPSGame",
                                      [("Get links of this page", get_links), ("Add to saved list", add_saved)],
                                      host.back) or host.replace(_browse_screen_legacy))
@@ -1119,10 +1142,10 @@ def saved_screen(host, query=""):
             host.row([("Show links", lambda it=it: host.show(show_results, it["res"], "",
                                                            "Saved copy of the links. Expired? Use Refresh.")),
                       ("Refresh", lambda u=u: host.show(run, u)),
-                      ("Open page", lambda u=u: host.open_url(u))])
+                      ("Open page", lambda u=u: host.show(open_page_screen, u))])
         else:
             host.row([("Get links", lambda u=u: host.show(run, u)),
-                      ("Open page", lambda u=u: host.open_url(u))])
+                      ("Open page", lambda u=u: host.show(open_page_screen, u))])
         host.row([("Gameplay video", lambda it=it: host.show(video_screen, it.get("title") or "")),
                   ("Next status", lambda u=u: _cycle_saved(host, u, query)),
                   ("Remove", lambda u=u: _remove_saved(host, u, query))])
