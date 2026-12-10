@@ -1994,7 +1994,7 @@ def show_results(host, res, report, saved):
     if res.get("size_text"):
         host.text("Size: " + res["size_text"])
     allrows = [r for g in res["groups"] for r in g["rows"]]
-    full = "\n".join("%s | %s | %s" % r for r in allrows)
+    full = "\n".join("%s | %s | %s" % tuple(r[:3]) for r in allrows)
     urls = "\n".join(r[2] for r in allrows)
     host.status()
     if allrows:
