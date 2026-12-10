@@ -1170,12 +1170,16 @@ def batch_screen(host, resumed=False):
     def done(data, err):
         if (data and not err and data[3] and PythonJavaClass is not None and CF.get("tries", 0) < 3
                 and not st["stop"]):
-            host.replace(cf_screen, st.get("cur") or todo[0], data[3][0], data[3][1], lambda: host.replace(batch_screen, True))
+            host.replace(cf_screen, st.get("cur") or todo[0], data[3][0], data[3][1], _batch_resume)
             return
         host.replace(batch_done, data, err)
     host.background(work, done=done)
     host.button("Stop", lambda: (st.update(stop=True), host.set_status("Stopping after this game...")))
     host.back_button("Back", to=lambda: (st.update(stop=True), host.back()))
+
+
+def _batch_resume(host):
+    batch_screen(host, True)
 
 
 def batch_done(host, data, err):
