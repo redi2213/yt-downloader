@@ -1,10 +1,30 @@
 DLPSGame links log
-2026-12-10 03:49:03 UTC
+2026-12-10 08:32:58 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
-app_version=2.94 id=dlpsgame_links
-page: 
+app_version=2.97 id=dlpsgame_links
+page: https://dlpsgame.com/gray-dawn-ps4-pkg/
 
 --- steps ---
+GET https://dlpsgame.com/gray-dawn-ps4-pkg/ -> HTTP 403, 5662 bytes
+  Cloudflare check on dlpsgame.com: retrying with the export cookie
+  using the cookie made by the phone's browser view
+GET https://dlpsgame.com/gray-dawn-ps4-pkg/ -> HTTP 200, 104200 bytes (cookie)
+game page: Gray Dawn, 1 group(s)
+  page read from the phone's browser view (12988 bytes)
+  page read from the phone's browser view (6152 bytes)
+  sub page Akia: 2 link(s)
+  page read from the phone's browser view (6152 bytes)
+  sub page Rootz: 2 link(s)
+  page read from the phone's browser view (6152 bytes)
+  sub page Viki: 2 link(s)
+  page read from the phone's browser view (6152 bytes)
+  sub page Dith: 2 link(s)
+  page read from the phone's browser view (6152 bytes)
+  sub page Data: 2 link(s)
+  middle page downloadgameps3.net: 2 link(s), password found
 
 --- result ---
-FAILED: Give a dlpsgame.com game page link
+OK: 2 link(s) for Gray Dawn
+ CUSA27531 – EUR Game (v1.01) (10.50+) | password: (DLPSGAME.COM) | ok
+   Akia | developers.cloudflare.com | https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1015/
+   Akia | cloudflare.com | https://www.cloudflare.com/5xx-error-landing
