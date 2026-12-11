@@ -5,8 +5,11 @@ commit (services/page_export_service: start_list, start_download, start_delete).
 
 English texts, translated by core/i18n. No Build needed. File contents (cookies, tokens) are never shown.
 """
+import datetime
+
 from kivy.clock import Clock
 from kivy.uix.button import Button
+from kivy.uix.textinput import TextInput
 
 from screens.browser_tools import _status, _title
 from screens.common import BTN_H, wrapped_label
@@ -56,7 +59,7 @@ def open_exports(nav, back=None):
     from services import page_export_service as svc
     nav.remember(lambda: open_exports(nav, back))
     _V.clear()
-    _V.update(back=back, exports=[], domain=None, page=0, selecting=False, selected=set())
+    _V.update(back=back, exports=[], domain=None, query="", page=0, selecting=False, selected=set())
     nav.clear()
     _title(nav, "Past exports")
     status = _status()
@@ -95,6 +98,7 @@ def build_sites(nav, note=""):
     if not exports:
         nav.add(wrapped_label("No exports yet."))
     else:
+        _search_box(nav, lambda: (_V.update(domain=None), build_exports(nav)))
         _button(nav, f"All sites ({len(exports)})", lambda b: _open_site(nav, None))
         counts = {}
         for e in exports:
@@ -106,7 +110,7 @@ def build_sites(nav, note=""):
 
 
 def _open_site(nav, domain):
-    _V.update(domain=domain, page=0, selecting=False, selected=set())
+    _V.update(domain=domain, query="", page=0, selecting=False, selected=set())
     build_exports(nav)
 
 
@@ -125,8 +129,37 @@ def _sorted(items):
 
 
 def _items():
-    domain = _V.get("domain")
-    return _sorted([e for e in _V["exports"] if domain is None or e["domain"] == domain])
+    domain, query = _V.get("domain"), (_V.get("query") or "").strip().lower()
+    return _sorted([e for e in _V["exports"]
+                    if (domain is None or e["domain"] == domain)
+                    and (not query or query in e["domain"].lower() or query in e["stamp"])])
+
+
+def _search_box(nav, after):
+    box = TextInput(text=_V.get("query") or "", hint_text="Search a site or date (for example 2026-12)",
+                    multiline=False, size_hint_y=None, height=BTN_H)
+    nav.add(box)
+
+    def go(_b):
+        _V.update(query=box.text.strip(), page=0, selecting=False, selected=set())
+        after()
+    _button(nav, "Search", go)
+
+
+def _int(text):
+    try:
+        value = int(str(text).strip())
+    except ValueError:
+        return None
+    return value if value >= 0 else None
+
+
+def _age_days(e):
+    try:
+        then = datetime.datetime.strptime(e["stamp"], "%Y-%m-%d_%H-%M-%S")
+    except ValueError:
+        return None
+    return (datetime.datetime.now() - then).total_seconds() / 86400.0
 
 
 def _sort_label():
@@ -155,7 +188,7 @@ def _card_text(e):
 # -- exports of a site -----------------------------------------------------------------------------------------------
 def build_exports(nav, note=""):
     items = _items()
-    if not items and _V.get("domain") is not None:
+    if not items and _V.get("domain") is not None and not _V.get("query"):
         build_sites(nav, note)
         return
     pages = max(1, (len(items) + _PER_PAGE - 1) // _PER_PAGE)
@@ -169,6 +202,11 @@ def build_exports(nav, note=""):
     selecting, selected = _V["selecting"], _V["selected"]
     delete_btn = {}
     _button(nav, "Sort: " + _sort_label(), lambda b: build_sort(nav))
+    _search_box(nav, lambda: build_exports(nav))
+    if _V.get("query"):
+        _button(nav, "Clear search", lambda b: (_V.update(query="", page=0), build_exports(nav)))
+        if not items:
+            nav.add(wrapped_label("No exports match."))
 
     def refresh_delete():
         btn = delete_btn.get("b")
@@ -178,6 +216,21 @@ def build_exports(nav, note=""):
     if not selecting:
         _button(nav, "Select", lambda b: (_V.update(selecting=True), build_exports(nav)))
     else:
+        def save_chosen(_b):
+            chosen = [e for e in _V["exports"] if e["folder"] in selected]
+            if not chosen:
+                status.text = "Select at least one export"
+                return
+            from services import page_export_service as svc
+            _b.disabled = True
+            status.text = "Downloading..."
+
+            def done(res):
+                _b.disabled = False
+                status.text = (res.get("saved") + "\nThe zip holds cookies: delete it when you are done."
+                               if res.get("ok") else res.get("error") or "Could not download")
+            svc.start_download(chosen, lambda text: _ui(setattr, status, "text", text), lambda res: _ui(done, res))
+
         def select_all(_b):
             selected.update(e["folder"] for e in shown)
             build_exports(nav)
@@ -190,6 +243,7 @@ def build_exports(nav, note=""):
             build_confirm(nav, chosen)
         _button(nav, "Select all on this page", select_all)
         _button(nav, "Done selecting", lambda b: (_V.update(selecting=False), selected.clear(), build_exports(nav)))
+        _button(nav, "Save selected as one zip", save_chosen)
         delete_btn["b"] = _button(nav, f"Delete selected ({len(selected)})", delete_chosen)
 
     for e in shown:
@@ -208,6 +262,8 @@ def build_exports(nav, note=""):
             _button(nav, "Previous", lambda b: (_V.update(page=_V["page"] - 1), build_exports(nav)))
         if _V["page"] < pages - 1:
             _button(nav, "Next", lambda b: (_V.update(page=_V["page"] + 1), build_exports(nav)))
+    if not selecting:
+        _button(nav, "Clean up (old exports)", lambda b: build_cleanup(nav))
     if _V.get("domain") is not None and not selecting:
         _button(nav, f"Delete all exports of this site ({len(items)})", lambda b: build_confirm(nav, list(items)))
     _button(nav, "Back to sites", lambda b: build_sites(nav))
@@ -223,9 +279,28 @@ def build_detail(nav, e, note=""):
     nav.add(wrapped_label(f"Site: {e['domain']}\nTime: {e['stamp']}\nPath: {e['folder']}\n"
                           f"{len(e['files'])} files, {_size(e['size'])}"))
     nav.add(wrapped_label("\n".join(f"- {f['name']}  ({_size(f['size'])})" for f in e["files"])))
+    meta_box = _status()
+    meta_box.text = "Reading the details..."
+    nav.add(meta_box)
+
+    def show_meta(res):
+        meta = res.get("meta") if res.get("ok") else None
+        meta_box.text = (f"Page: {meta.get('url')}\nTime: {meta.get('time')}\n"
+                         f"Network requests: {meta.get('requests')}, media found: {meta.get('media_found')}"
+                         if meta else "")
+    svc.start_meta(e, lambda res: _ui(show_meta, res))
     status = _status()
     status.text = note
     nav.add(status)
+
+    def save_html(btn):
+        btn.disabled = True
+        status.text = "Saving page.html..."
+
+        def done(res):
+            btn.disabled = False
+            status.text = res.get("saved") if res.get("ok") else res.get("error") or "Could not save"
+        svc.start_save_file(e, "page.html", lambda res: _ui(done, res))
 
     def download(btn):
         btn.disabled = True
@@ -242,10 +317,58 @@ def build_detail(nav, e, note=""):
         status.text = "Path copied"
 
     _button(nav, "Save on the phone (zip)", download)
+    _button(nav, "Save page.html on the phone", save_html)
     _button(nav, "Copy path", copy_path)
     _button(nav, "Delete this export", lambda b: build_confirm(nav, [e], lambda: build_detail(nav, e)))
     _button(nav, "Back to the list", lambda b: build_exports(nav))
     _back(nav)
+
+
+# -- clean up: delete old exports ------------------------------------------------------------------------------------
+def build_cleanup(nav, note=""):
+    domain = _V.get("domain")
+    scope = [e for e in _V["exports"] if domain is None or e["domain"] == domain]
+    nav.clear()
+    _title(nav, "Clean up")
+    nav.add(wrapped_label(f"Scope: {domain or 'All sites'} ({len(scope)} exports). Nothing is deleted before "
+                          "you confirm."))
+    status = _status()
+    status.text = note
+    nav.add(status)
+    days = TextInput(text="30", hint_text="Days", multiline=False, input_filter="int",
+                     size_hint_y=None, height=BTN_H)
+    nav.add(days)
+
+    def older(_b):
+        n = _int(days.text)
+        if n is None:
+            status.text = "Type a number of days"
+            return
+        chosen = [e for e in scope if _age_days(e) is not None and _age_days(e) >= n]
+        _confirm_or_say(nav, chosen, status)
+    _button(nav, "Delete exports older than these days", older)
+    keep = TextInput(text="3", hint_text="How many to keep", multiline=False, input_filter="int",
+                     size_hint_y=None, height=BTN_H)
+    nav.add(keep)
+
+    def newest(_b):
+        n = _int(keep.text)
+        if not n:
+            status.text = "Type how many to keep (1 or more)"
+            return
+        by_site = {}
+        for e in sorted(scope, key=lambda x: x["stamp"], reverse=True):
+            by_site.setdefault(e["domain"], []).append(e)
+        _confirm_or_say(nav, [e for lst in by_site.values() for e in lst[n:]], status)
+    _button(nav, "Keep only the newest N of each site", newest)
+    _button(nav, "Back to the list", lambda b: build_exports(nav))
+
+
+def _confirm_or_say(nav, chosen, status):
+    if not chosen:
+        status.text = "Nothing to delete"
+        return
+    build_confirm(nav, chosen, lambda: build_cleanup(nav))
 
 
 # -- deleting (always asks first) ------------------------------------------------------------------------------------

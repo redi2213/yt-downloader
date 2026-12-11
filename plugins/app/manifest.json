@@ -1,8 +1,8 @@
 {
  "api": 1,
  "app_version": "2.97",
- "built": "2026-12-11T21:43:26Z",
- "commit": "70e3e51b716b5b8669b67832a35bee696a2eee51",
+ "built": "2026-12-11T21:45:52Z",
+ "commit": "8816d9249fe1ab6ca4c96be7910f129c528cf206",
  "files": {
   "api/appearance_prefs.py": {
    "sha256": "5a1ca22f309d592632557729e9eea4b7ffcfe5bd88b917ce7e1d8e461591dfa5",
@@ -369,8 +369,8 @@
    "size": 6837
   },
   "screens/browser_exports.py": {
-   "sha256": "f6c9b8e8753872caca2af04410a83376bb37105aef546928ac4e861eefabf815",
-   "size": 11051
+   "sha256": "1cb7e7ba89fbc77e7aa04c34c3102bdc94503486bd95d29e8d1ebe72e403feea",
+   "size": 16003
   },
   "screens/browser_profiles.py": {
    "sha256": "0c35651a7e4dd72178acec9e70bab085f0a69ea2925eca6671e6ba455f9d4860",
@@ -585,8 +585,8 @@
    "size": 3887
   },
   "services/page_export_service.py": {
-   "sha256": "8646ee5424aff58dadb3595d14d64a8ddb009bf72fad7aeb469c33f122004445",
-   "size": 8210
+   "sha256": "74ef038482ba6fa31689e65a8229f9b36b1a188da4c9bb19249f8048eaae153a",
+   "size": 10710
   },
   "services/phone_youtube_service.py": {
    "sha256": "71b04bda60f013519016e7f547a47e4dba8b6662b68cb33db64b158d86f6f220",
@@ -644,5 +644,5 @@
  "kind": "app",
  "native_api": 1,
  "schema": 1,
- "version": "20261211.214326-70e3e51"
+ "version": "20261211.214552-8816d92"
 }
