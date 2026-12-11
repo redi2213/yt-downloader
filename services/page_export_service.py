@@ -117,16 +117,24 @@ def _list_thread(on_complete):
         on_complete({"ok": False, "error": _fail(e)})
 
 
-def start_download(export, on_progress, on_complete):
-    """Saves every file of one export in one zip (Download/Yt-bridge/Browser).
+def _blob(token, sha):
+    r = client.request("GET", _url(f"git/blobs/{sha}"), headers=_headers(token))
+    return base64.b64decode(r.json().get("content") or "")
+
+
+def start_download(exports, on_progress, on_complete):
+    """Saves every file of one export (a dict) or of several (a list) in ONE zip (Download/Yt-bridge/Browser).
     on_complete({'ok': True, 'saved': text}) or {'ok': False, 'error': str}."""
-    run_in_background(_download_thread, export, on_progress, on_complete)
+    if isinstance(exports, dict):
+        exports = [exports]
+    run_in_background(_download_thread, list(exports), on_progress, on_complete)
 
 
-def _download_thread(export, on_progress, on_complete):
+def _download_thread(exports, on_progress, on_complete):
     import os
     import tempfile
     import zipfile
+    from datetime import datetime
     from core import android_downloads
     token = _token_or_fail(on_complete)
     if not token:
@@ -134,15 +142,18 @@ def _download_thread(export, on_progress, on_complete):
     fd, tmp = tempfile.mkstemp(suffix=".zip")
     os.close(fd)
     try:
-        files = export.get("files") or []
+        total, number = sum(len(e.get("files") or []) for e in exports), 0
         with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zf:
-            for number, item in enumerate(files, 1):
-                on_progress(f"Downloading {number}/{len(files)}: {item['name']}")
-                r = client.request("GET", _url(f"git/blobs/{item['sha']}"), headers=_headers(token))
-                data = base64.b64decode(r.json().get("content") or "")
-                zf.writestr(f"{export['domain']}/{export['stamp']}/{item['name']}", data)
+            for export in exports:
+                for item in export.get("files") or []:
+                    number += 1
+                    on_progress(f"Downloading {number}/{total}: {item['name']}")
+                    zf.writestr(f"{export['domain']}/{export['stamp']}/{item['name']}", _blob(token, item["sha"]))
         on_progress("Saving the zip...")
-        name = f"export_{export['domain']}_{export['stamp']}.zip"
+        if len(exports) == 1:
+            name = f"export_{exports[0]['domain']}_{exports[0]['stamp']}.zip"
+        else:
+            name = f"exports_{len(exports)}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.zip"
         saved = android_downloads.save_local_file(tmp, name, category="Browser")
         on_complete({"ok": True, "saved": str(saved)})
     except Exception as e:
@@ -152,6 +163,67 @@ def _download_thread(export, on_progress, on_complete):
             os.remove(tmp)
         except OSError:
             pass
+
+
+def _find(export, file_name):
+    for item in export.get("files") or []:
+        if item["name"] == file_name:
+            return item
+    return None
+
+
+def start_save_file(export, file_name, on_complete):
+    """Saves one file of an export (for example page.html) on the phone (Download/Yt-bridge/Pages).
+    on_complete({'ok': True, 'saved': text}) or {'ok': False, 'error': str}."""
+    run_in_background(_save_file_thread, export, file_name, on_complete)
+
+
+def _save_file_thread(export, file_name, on_complete):
+    import os
+    import tempfile
+    from core import android_downloads
+    token = _token_or_fail(on_complete)
+    if not token:
+        return
+    item = _find(export, file_name)
+    if item is None:
+        on_complete({"ok": False, "error": f"This export has no {file_name}."})
+        return
+    fd, tmp = tempfile.mkstemp()
+    os.close(fd)
+    try:
+        with open(tmp, "wb") as f:
+            f.write(_blob(token, item["sha"]))
+        name = f"{export['domain']}_{export['stamp']}_{file_name}"
+        on_complete({"ok": True, "saved": str(android_downloads.save_local_file(tmp, name, category="Pages"))})
+    except Exception as e:
+        on_complete({"ok": False, "error": _fail(e)})
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+
+
+def start_meta(export, on_complete):
+    """Reads meta.json of an export: on_complete({'ok': True, 'meta': {url, time, requests, media_found}}) or
+    {'ok': False}. Only these four fields are returned (never cookies or tokens)."""
+    run_in_background(_meta_thread, export, on_complete)
+
+
+def _meta_thread(export, on_complete):
+    import json
+    token = export_prefs.get_token()
+    item = _find(export, "meta.json")
+    if not token or item is None:
+        on_complete({"ok": False})
+        return
+    try:
+        data = json.loads(_blob(token, item["sha"]).decode("utf-8", "replace"))
+        keys = ("url", "time", "requests", "media_found")
+        on_complete({"ok": True, "meta": {k: data.get(k) for k in keys}})
+    except Exception:
+        on_complete({"ok": False})
 
 
 def start_delete(exports, on_progress, on_complete):
