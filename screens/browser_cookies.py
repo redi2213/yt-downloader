@@ -291,8 +291,14 @@ def build_fullexport(nav, note=""):
         yes = Button(text="Yes, upload to " + export_prefs.REPO, size_hint_y=None, height=BTN_H)
         yes.bind(on_press=lambda _b: _run_fullexport(nav, yes, status))
         nav.add(yes)
+    _button(nav, "Past exports (view, download, delete)", lambda b: _open_past(nav))
     _button(nav, "Back to domains", lambda b: build_domains(nav))
     _button(nav, "Back to browser", lambda b: _leave(nav))
+
+
+def _open_past(nav):
+    from screens import browser_exports
+    browser_exports.open_exports(nav, back=lambda: open_fullexport(nav))
 
 
 def _run_fullexport(nav, yes, status):
