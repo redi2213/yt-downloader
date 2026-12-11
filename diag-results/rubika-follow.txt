@@ -12,3 +12,20 @@ episode S01E15 قسمت پانزدهم (id 298425)
   getPlayInfo OK (1.7s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer61.iranlms.ir/play/st4/6b1a27a41624325e897b5451/playlist.m3u8?token=<hidden>
 episode S01E16 قسمت شانزدهم (id 298426)
   getPlayInfo OK (1.5s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer15.iranlms.ir/play/st5/6b1a27bf1d6af78d2a578013/playlist.m3u8?token=<hidden>
+[Fri 15:00] یَل (manual): no new episode (6 episodes)
+auth: saved from an earlier run
+  getMedia OK (1.7s) keys=[media]
+  getSeasonEpisodes OK (1.5s) keys=[episodes]
+[Fri 15:00] تاکسی (manual): NEW: S01E10 قسمت دهم
+  getMedia OK (1.4s) keys=[media]
+  getSeasonEpisodes OK (0.6s) keys=[episodes]
+media id 292600 | season=1 episodes=10-10 quality=master | your auth
+  getAccountInfo OK (0.7s) keys=[subscription_info,user_info]
+  subscription_info: {"has_paid_subscription": false, "has_network_subscription": true, "network_subscription_type": "MCI"}
+  getMedia OK (1.0s) keys=[media]
+title=تاکسی type=Series
+series_id=292600 name=تاکسی publish=چهارشنبه‌ها، 20:00
+  getSeasonEpisodes OK (9.7s) keys=[episodes]
+season 1: 10 episodes
+episode S01E10 قسمت دهم (id 298354)
+  getPlayInfo OK (4.7s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_skips,play_suggestion,session_id,start_play_time,subtitles] has_access=True play_url=https://vodrbstreamer18.iranlms.ir/play/st1/6b197a20015e00e7075add08/playlist.m3u8?token=<hidden>
