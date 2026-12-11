@@ -1,18 +1,18 @@
 Filimo VOD log
-2026-12-10 23:52:55 UTC
+2026-12-11 16:36:32 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.97 id=filimo_vod
-inputs: {"page": "https://www.filimo.com/m/7sckp/%D8%B2%DB%8C%D8%B1_%D8%AF%D8%B1%D8%AE%D8%AA%D8%A7%D9%86_%D8%B2%DB%8C%D8%AA%D9%88%D9%86", "season": "all", "episodes": "all", "quality": "master", "own_auth": false}
+inputs: {"page": "https://www.filimo.com/m/p3u1v", "season": "all", "episodes": "all", "quality": "master", "own_auth": false}
 
 --- steps ---
 auth: saved from an earlier run
-uid 7sckp | season=all episodes=all quality=master
-  movie/movie/one/uid/7sckp OK (0.9s)
-title=زیر درختان زیتون serial=False parent_id=- publish=- cost=package
-episode زیر درختان زیتون (uid 7sckp)
-  movie/watch/watch/uid/7sckp OK (0.7s)
-  watch 7sckp: master=yes freemium=1
+uid p3u1v | season=all episodes=all quality=master
+  movie/movie/one/uid/p3u1v OK (1.8s)
+title=کلوزآپ serial=False parent_id=- publish=- cost=package
+episode کلوزآپ (uid p3u1v)
+  movie/watch/watch/uid/p3u1v OK (0.8s)
+  watch p3u1v: master=yes freemium=1
 
 --- result ---
-OK: 1 link(s) for زیر درختان زیتون
-  زیر درختان زیتون | master | https://www.filimo.com/external/sb/v1/m3u8/7sckp.m3u8?film_id=174384&usid=<hidden>&tot=1796946775&exp=1796975575&asn=-1&afcn=<hidden>&freemi
+OK: 1 link(s) for کلوزآپ
+  کلوزآپ | master | https://www.filimo.com/external/sb/v1/m3u8/p3u1v.m3u8?film_id=114389&usid=<hidden>&tot=1797006992&exp=1797035792&asn=-1&afcn=<hidden>&freemi
