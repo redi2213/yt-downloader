@@ -1,8 +1,8 @@
 {
  "api": 1,
- "app_version": "2.93",
- "built": "2026-12-09T05:59:40Z",
- "commit": "6b8ac2790eb7a05b4f7c20d7e24d1d85135d199e",
+ "app_version": "2.97",
+ "built": "2026-12-11T16:09:27Z",
+ "commit": "5a7bd2629405c61041e4d85e8c4984119f1e333c",
  "files": {
   "core/browser_cookies.py": {
    "sha256": "4f38c7972865847375e300963d14023bbf128df58c61043e62b3b1fd43375c90",
@@ -25,8 +25,8 @@
    "size": 56825
   },
   "screens/browser_cookies.py": {
-   "sha256": "160b88a763ebc3427a02d19d15c9b329c83761970d4a15075050e50131facd26",
-   "size": 21692
+   "sha256": "34394ea7df4f1eebd80b9315d7d08316eece42f6cb69d729161c2868fdba7c13",
+   "size": 21913
   },
   "screens/browser_pages.py": {
    "sha256": "8814666383d52cf59b9afb5c9c0af3e2b7fa9bbd3a05fc81640d1207cb28427e",
@@ -43,5 +43,5 @@
  },
  "native_api": 3,
  "schema": 1,
- "version": "20261209.055940-6b8ac27"
+ "version": "20261211.160927-5a7bd26"
 }
