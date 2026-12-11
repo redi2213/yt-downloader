@@ -13,6 +13,11 @@ from screens.common import BTN_H, wrapped_label
 
 _PER_PAGE = 20
 _V = {}         # the screen's state: exports, domain, page, selecting, selected, back
+_SORTS = (("date_desc", "Date: newest first"), ("date_asc", "Date: oldest first"),
+          ("name_asc", "Site: A to Z"), ("name_desc", "Site: Z to A"),
+          ("size_desc", "Size: largest first"), ("size_asc", "Size: smallest first"),
+          ("files_desc", "Files: most first"))
+_SORT = {"key": "date_desc"}     # kept while the app is open
 
 
 def _ui(fn, *args):
@@ -105,9 +110,39 @@ def _open_site(nav, domain):
     build_exports(nav)
 
 
+def _sorted(items):
+    key = _SORT["key"]
+    items = sorted(items, key=lambda e: (e["stamp"], e["domain"]), reverse=True)    # newest first; sorts below are stable
+    if key == "date_asc":
+        return items[::-1]
+    if key in ("name_asc", "name_desc"):
+        return sorted(items, key=lambda e: e["domain"].lower(), reverse=key == "name_desc")
+    if key in ("size_asc", "size_desc"):
+        return sorted(items, key=lambda e: e["size"], reverse=key == "size_desc")
+    if key == "files_desc":
+        return sorted(items, key=lambda e: len(e["files"]), reverse=True)
+    return items
+
+
 def _items():
     domain = _V.get("domain")
-    return [e for e in _V["exports"] if domain is None or e["domain"] == domain]
+    return _sorted([e for e in _V["exports"] if domain is None or e["domain"] == domain])
+
+
+def _sort_label():
+    return dict(_SORTS).get(_SORT["key"], "Date: newest first")
+
+
+def build_sort(nav):
+    nav.clear()
+    _title(nav, "Sort by")
+    for key, label in _SORTS:
+        def pick(_b, key=key):
+            _SORT["key"] = key
+            _V["page"] = 0
+            build_exports(nav)
+        _button(nav, ("(*) " if key == _SORT["key"] else "") + label, pick)
+    _button(nav, "Cancel", lambda b: build_exports(nav))
 
 
 def _card_text(e):
@@ -133,6 +168,7 @@ def build_exports(nav, note=""):
     nav.add(status)
     selecting, selected = _V["selecting"], _V["selected"]
     delete_btn = {}
+    _button(nav, "Sort: " + _sort_label(), lambda b: build_sort(nav))
 
     def refresh_delete():
         btn = delete_btn.get("b")
