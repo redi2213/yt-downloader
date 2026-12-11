@@ -1,44 +1,14 @@
 Rubika follow log
-[Fri 09:33] یَل (manual): no new episode (6 episodes)
-auth: saved from an earlier run
-  getMedia OK (1.2s) keys=[media]
-  getSeasonEpisodes OK (0.5s) keys=[episodes]
-[Fri 09:33] تاکسی (manual): NEW: S01E09 قسمت نهم
-  getMedia OK (0.4s) keys=[media]
-  getSeasonEpisodes OK (0.5s) keys=[episodes]
-media id 292600 | season=1 episodes=9-9 quality=master | your auth
-  getAccountInfo OK (0.5s) keys=[subscription_info,user_info]
+[Fri 14:59] بچه‌ زرنگ: گروه نجات جنگل (scheduled try 1/6): NEW: S01E15 قسمت پانزدهم, S01E16 قسمت شانزدهم
+media id 290854 | season=1 episodes=15-16 quality=master | your auth
+  getAccountInfo OK (0.6s) keys=[subscription_info,user_info]
   subscription_info: {"has_paid_subscription": false, "has_network_subscription": true, "network_subscription_type": "MCI"}
-  getMedia OK (0.7s) keys=[media]
-title=تاکسی type=Series
-series_id=292600 name=تاکسی publish=چهارشنبه‌ها، 20:00
-  getSeasonEpisodes OK (0.4s) keys=[episodes]
-season 1: 9 episodes
-episode S01E09 قسمت نهم (id 293706)
-  getPlayInfo OK (0.6s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_skips,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer17.iranlms.ir/play/st8/6b1042e41d6af78d2a574879/playlist.m3u8?token=<hidden>
-[Fri 09:33] شاه‌گُل (manual): NEW: S01E16 قسمت چهاردهم
-  getMedia OK (0.7s) keys=[media]
-  getSeasonEpisodes OK (0.6s) keys=[episodes]
-media id 284923 | season=1 episodes=16-16 quality=master | your auth
-  getAccountInfo OK (0.5s) keys=[subscription_info,user_info]
-  subscription_info: {"has_paid_subscription": false, "has_network_subscription": true, "network_subscription_type": "MCI"}
-  getMedia OK (0.5s) keys=[media]
-title=شاه‌گُل type=Series
-series_id=284923 name=شاه‌گُل publish=چهارشنبه، 20:00
-  getSeasonEpisodes OK (0.5s) keys=[episodes]
-season 1: 16 episodes
-episode S01E16 قسمت چهاردهم (id 297786)
-  getPlayInfo OK (0.6s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer74.iranlms.ir/play/st8/6b10405f90200f732d462aa2/playlist.m3u8?token=<hidden>
-[Fri 09:33] بچه‌ زرنگ: گروه نجات جنگل (manual): NEW: S01E13 قسمت سیزدهم, S01E14 قسمت چهاردهم
-media id 290854 | season=1 episodes=13-14 quality=master | your auth
-  getAccountInfo OK (0.5s) keys=[subscription_info,user_info]
-  subscription_info: {"has_paid_subscription": false, "has_network_subscription": true, "network_subscription_type": "MCI"}
-  getMedia OK (0.4s) keys=[media]
+  getMedia OK (4.7s) keys=[media]
 title=بچه‌‌زرنگ: گروه نجات جنگل type=Series
 series_id=290854 name=بچه‌‌زرنگ: گروه نجات جنگل publish=-
-  getSeasonEpisodes OK (0.4s) keys=[episodes]
-season 1: 14 episodes
-episode S01E13 قسمت سیزدهم (id 297787)
-  getPlayInfo OK (0.6s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer88.iranlms.ir/play/st4/6b10e41143667864931b3fbb/playlist.m3u8?token=<hidden>
-episode S01E14 قسمت چهاردهم (id 297788)
-  getPlayInfo OK (0.6s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer52.iranlms.ir/play/st8/6b10e436e0a0b03eb5c0345f/playlist.m3u8?token=<hidden>
+  getSeasonEpisodes OK (1.1s) keys=[episodes]
+season 1: 16 episodes
+episode S01E15 قسمت پانزدهم (id 298425)
+  getPlayInfo OK (1.7s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer61.iranlms.ir/play/st4/6b1a27a41624325e897b5451/playlist.m3u8?token=<hidden>
+episode S01E16 قسمت شانزدهم (id 298426)
+  getPlayInfo OK (1.5s) keys=[buffer_time,disallow_screen_capture,has_access,media,play_commercial_ads,play_data,play_messages,play_suggestion,session_id,subtitles] has_access=True play_url=https://vodrbstreamer15.iranlms.ir/play/st5/6b1a27bf1d6af78d2a578013/playlist.m3u8?token=<hidden>
