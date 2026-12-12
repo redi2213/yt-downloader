@@ -24,6 +24,7 @@ SITE = "https://liteapks.com"
 BROWSE_URL = SITE + "/"
 WORKER_HOSTS = ("download.liteapks.dev", "download-old.liteapks.dev")
 MAX_MOD = 12
+PLUGIN_VERSION = 2   # 2 = Cloudflare check in the in-app browser
 MAX_BUTTONS = 30
 
 ATTR_RE = re.compile(r"([\w:-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", re.S)
@@ -243,6 +244,7 @@ def _report(host, page, log, result, error):
         head.append("app_version=%s id=%s" % (getattr(host, "app_version", "?"), getattr(host, "id", "?")))
     except Exception:
         pass
+    head.append("plugin_version=%s" % PLUGIN_VERSION)
     head.append("page: " + _hide(page))
     out = head + ["", "--- steps ---"] + [_hide(x) for x in log] + ["", "--- result ---"]
     if error:
