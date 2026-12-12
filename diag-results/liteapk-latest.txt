@@ -1,12 +1,19 @@
 LiteAPKs links log
-2026-12-12 01:52:12 UTC
+2026-12-12 01:52:18 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.97 id=liteapk_links
 plugin_version=3
 page: https://liteapks.com/last-z-survival-shooter.html
 
 --- steps ---
-GET https://liteapks.com/download/last-z-survival-shooter-634400 -> 403 (5750 chars)
+plain requests were blocked: reading in the in-app browser
+OPEN https://liteapks.com/download/last-z-survival-shooter-634400
+download page: 2 item(s), 2 MOD page(s) to open
+OPEN https://liteapks.com/download/last-z-survival-shooter-634400/1
+OPEN https://liteapks.com/download/last-z-survival-shooter-634400/2
 
 --- result ---
-FAILED: liteapks.com blocked the plain request (HTTP 403, Cloudflare check).
+OK: 2 link(s) for Last Z: Survival Shooter v1.250.735 MOD APK (Mod menu, Speed hack, Remove ads) Download
+ v1.250.735 - All Mod
+   Download apk Mod 1 1.8 GB | https://download.liteapks.dev/Last%20Z%20Survival%20Shooter/Last-Z-Survival-Shooter-v1.250.735-mod1.apk?token=<hidden> | ok
+   Download apk/Arm64 Mod 2 1.8 GB | https://download.liteapks.dev/Last%20Z%20Survival%20Shooter/Last-Z-Survival-Shooter-v1.250.735-mod2.apk?token=<hidden> | ok
