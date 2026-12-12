@@ -1,14 +1,90 @@
 DLPSGame links log
-2026-12-12 01:22:42 UTC
+2026-12-12 01:23:08 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.97 id=dlpsgame_links
 page: https://dlpsgame.com/reanimal-ps5/
 
 --- steps ---
-GET https://dlpsgame.com/reanimal-ps5/ -> HTTP 403, 5643 bytes
-  Cloudflare check on dlpsgame.com: retrying with the export cookie
+  page read from the phone's browser view (235190 bytes)
+game page: REANIMAL, 15 group(s)
   using the cookie made by the phone's browser view
-GET https://dlpsgame.com/reanimal-ps5/ -> HTTP 403, 5640 bytes (cookie)
+GET https://downloadgameps3.net/archives/48532 -> HTTP 200, 13765 bytes (cookie)
+  middle page downloadgameps3.net: 3 link(s)
+  using the cookie made by the phone's browser view
+GET https://downloadgameps3.net/archives/48928 -> HTTP 200, 14025 bytes (cookie)
+  middle page downloadgameps3.net: 5 link(s)
+  using the cookie made by the phone's browser view
+GET https://downloadgameps3.net/archives/48930 -> HTTP 200, 13627 bytes (cookie)
+  middle page downloadgameps3.net: 4 link(s)
+  using the cookie made by the phone's browser view
+GET https://downloadgameps3.net/archives/33859 -> HTTP 200, 13868 bytes (cookie)
+  middle page downloadgameps3.net: 1 link(s)
+  using the cookie made by the phone's browser view
+GET https://downloadgameps3.net/archives/45690 -> HTTP 200, 13904 bytes (cookie)
+  middle page downloadgameps3.net: 6 link(s)
+  using the cookie made by the phone's browser view
+GET https://downloadgameps3.net/archives/34095 -> HTTP 429, 8225 bytes (cookie)
+  using the cookie made by the phone's browser view
+GET https://downloadgameps3.net/archives/34093 -> HTTP 429, 8225 bytes (cookie)
+  using the cookie made by the phone's browser view
+GET https://downloadgameps3.net/archives/48932 -> HTTP 429, 8225 bytes (cookie)
+  using the cookie made by the phone's browser view
+GET https://downloadgameps3.net/archives/48894 -> HTTP 429, 8225 bytes (cookie)
+  using the cookie made by the phone's browser view
+GET https://downloadgameps3.net/archives/45689 -> HTTP 429, 8225 bytes (cookie)
+  size from akirabox: 2 MB (DLCs Deluxe Edition (PKG – Pippo))
+  size from akirabox: 2 MB (DLCs Deluxe Edition (PKG – Pippo))
+  size from akirabox: 93 MB (Backport 4.xx+ (v2) (@Bestpig))
+  size from akirabox: 2 MB (DLCs Deluxe Edition (PKG – Pippo))
+  size from akirabox: 27.63 GB (PPSA23372 – EUR Game (v01.000.006))
 
 --- result ---
-FAILED: Cloudflare check on dlpsgame.com again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
+OK: 33 link(s) for REANIMAL
+ PPSA23372 – EUR Game (v01.000.012) (Backport 4.xx+) (incl. The Prisoner DLC) | password: - | ok
+   Viki | VikingFile | https://vikingfile.com/f/9JAzBZqPLH
+   FileK | filekeeper.net | https://filekeeper.net/zp0nja4zh1nq/PPSA23372%20REANIMAL%20(01.000.012).7z
+   Dith | fileditchfiles.st | https://fileditchfiles.st/alpha36/672c351b85c239341fc7/PPSA23372_REANIMAL_01.000.012_.7z
+ DLCs Deluxe Edition (PKG – Pippo) | password: - | ok
+   Akia | AkiraBox | https://akirabox.to/dkD3YDDZ7mLQ/file
+   Viki | VikingFile | https://vikingfile.com/f/2cbIUqfl1v
+   Dith | fileditchfiles.st | https://fileditchfiles.st/charlie45/8663ea9adc0f94a0db00/%5BDLPSGAME.COM%5D-DLCs_Pippo_PPSA23372.rar
+   Data | DataNodes | https://datanodes.to/0p8wpgvdi78s
+   Rootz | Rootz | https://rootz.so/d/10CNPM
+ PPSA23372 – Dump REGION: USA FW REQUIRED: 4.xx and beyond. (BackPort) LINK | password: - | ok
+   Data | link-vault.org | https://link-vault.org/c/XLx3Cx-J#DataNodes
+   Viki | link-vault.org | https://link-vault.org/c/XLx3Cx-J#VikingFile
+   FileK | link-vault.org | https://link-vault.org/c/XLx3Cx-J#FileKeeper
+   Akia | link-vault.org | https://link-vault.org/c/XLx3Cx-J#AkiraBox
+ DLCs Deluxe Edition (PKG – Pippo) | password: - | ok
+   Akia | AkiraBox | https://akirabox.to/dkD3YDDZ7mLQ/file
+   Viki | VikingFile | https://vikingfile.com/f/2cbIUqfl1v
+   Dith | fileditchfiles.st | https://fileditchfiles.st/charlie45/8663ea9adc0f94a0db00/%5BDLPSGAME.COM%5D-DLCs_Pippo_PPSA23372.rar
+   Data | DataNodes | https://datanodes.to/0p8wpgvdi78s
+   Rootz | Rootz | https://rootz.so/d/10CNPM
+ PPSA23372 – EUR Game (v01.000.006) : Lets – | password: - | ok
+   1File | 1Fichier | https://1fichier.com/?p81k6kixzk7fmk09yw47
+   1File | 1Fichier | https://1fichier.com/?p81k6kixzk7fmk09yw47
+ Backport 4.xx+ (v2) (@Bestpig) | password: - | ok
+   Rootz | Rootz | https://rootz.so/d/22X5Gq
+   Mediafire | MediaFire | https://www.mediafire.com/file/4cctiip1vrnanks/[DLPSGAME.COM]-4xx[PPSA23372][01.000.006].zip/file
+   Akia | AkiraBox | https://akirabox.com/QN9mEKeqoz6d/file
+   Viki | VikingFile | https://vikingfile.com/f/zUGVE4j6G2
+   Buznew | BuzzHeavier | https://buzzheavier.com/ghkxw1uuqitu
+   1File | 1Fichier | https://1fichier.com/?el1ktdekga3biqnhf4mb
+ DLC (@DUPLEX) | password: - | Cloudflare is rate limiting this phone (error 1015): wait 1-2 minutes, then try again
+ DLC (@Pkykzhack) | password: - | Cloudflare is rate limiting this phone (error 1015): wait 1-2 minutes, then try again
+ PPSA23372 – FPKG REGION: USA FW REQUIRED: 4.xx and beyond. (BackPort) LINK | password: - | Cloudflare is rate limiting this phone (error 1015): wait 1-2 minutes, then try again
+ DLCs Deluxe Edition (PKG – Pippo) | password: - | ok
+   Akia | AkiraBox | https://akirabox.to/dkD3YDDZ7mLQ/file
+   Viki | VikingFile | https://vikingfile.com/f/2cbIUqfl1v
+   Dith | fileditchfiles.st | https://fileditchfiles.st/charlie45/8663ea9adc0f94a0db00/%5BDLPSGAME.COM%5D-DLCs_Pippo_PPSA23372.rar
+   Data | DataNodes | https://datanodes.to/0p8wpgvdi78s
+   Rootz | Rootz | https://rootz.so/d/10CNPM
+ . About FPKG: BackPort already included on Base, separated Original Files PKG included, optional. Tested with | password: - | Cloudflare is rate limiting this phone (error 1015): wait 1-2 minutes, then try again
+ m for the Files, and BestPig for the Backport, Drakmor for the FPKG tool and JMCworkz for the FPKG file Links | password: - | Cloudflare is rate limiting this phone (error 1015): wait 1-2 minutes, then try again
+ PPSA23372 – EUR Game (v01.000.006) | password: - | ok
+   Akia | AkiraBox | https://akirabox.com/E9Qz9kBjbmOL/file
+   Viki | VikingFile | https://vikingfile.com/f/cvqBrz6VxG
+   Data | DataNodes | https://datanodes.to/6d1oc1xx8f2z
+ DLC (@DUPLEX) | password: - | Cloudflare is rate limiting this phone (error 1015): wait 1-2 minutes, then try again
+ DLC (@Pkykzhack) | password: - | Cloudflare is rate limiting this phone (error 1015): wait 1-2 minutes, then try again
