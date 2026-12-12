@@ -1,13 +1,24 @@
-# Diagnostics (bg_test) 2026-12-10 08:22:05 UTC, diag.py v2026-12-10a
+# Diagnostics (job) 2026-12-12 07:45:20 UTC, diag.py v2026-12-10a
 
-## Hidden pages test (6 pages at once) (bg_test)
-pages: 6, parallel limit: 6
-most pages open at the same time: 6  (par = real parallel)
-total time: 2.5 s
+job: yt-403-check-1796860000
+title: YouTube 403 check from phone IP
 
-OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=0
-OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=1
-OK    2.5s    2008 bytes    1 links  [example domain]  https://example.com/?n=2
-OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=3
-OK    2.5s    2008 bytes    1 links  [example domain]  https://example.com/?n=4
-OK    2.5s     607 bytes    0 links  [example domain]  https://example.com/?n=5
+## Network identity (country, provider, proxy) (net_identity)
+ipinfo FAILED JSONDecodeError: Expecting value: line 2 column 1 (char 1)
+cloudflare trace: loc=IR colo=FRA warp=off http=http/1.1
+proxy env vars set: none
+requests proxies for site: none
+www.thepornbang.com resolves to: {'IPv4': ['10.10.34.35'], 'IPv6': ['2001:4188:2:600:10:10:34:35']}
+
+## Network reach (GitHub, YouTube, Google) (net)
+github_api: HTTP 200 in 763 ms
+youtube: FAILED ConnectionError: HTTPSConnectionPool(host='www.youtube.com', port=443): Max retries exceeded with url: /generate_204 
+google: HTTP 204 in 796 ms
+
+## yt-dlp version (ytdlp)
+yt_dlp: 2026.11.23
+
+## Link Lab rows (yt-dlp vs player settings) (phone_rows)
+page: https://youtu.be/mTLyGwWuQKs
+yt-dlp FAILED: AttributeError: 'str' object has no attribute 'write'
+Link Lab module not found in memory (open Lab > Link Lab once, then run this job again)
