@@ -1,0 +1,43 @@
+# Diagnostics (job) 2026-12-12 07:46:02 UTC, diag.py v2026-12-10a
+
+job: yt-403-check-1796860000
+title: YouTube 403 check from phone IP
+
+## Network identity (country, provider, proxy) (net_identity)
+ipinfo: country=IT org=AS62005 BlueVPS OU family=IPv4
+cloudflare trace: loc=IT colo=PMO warp=off http=http/1.1
+proxy env vars set: none
+requests proxies for site: none
+www.thepornbang.com resolves to: {'IPv4': ['104.21.16.1', '104.21.32.1'], 'IPv6': ['2606:4700:3030::6815:1001', '2606:4700:3030::6815:2001']}
+
+## Network reach (GitHub, YouTube, Google) (net)
+github_api: HTTP 200 in 651 ms
+youtube: HTTP 204 in 886 ms
+google: HTTP 204 in 974 ms
+
+## yt-dlp version (ytdlp)
+yt_dlp: 2026.11.23
+
+## Link Lab rows (yt-dlp vs player settings) (phone_rows)
+page: https://youtu.be/mTLyGwWuQKs
+yt-dlp: extractor=youtube entries=0
+  fmt id=sb3 height=27 ext=mhtml proto=mhtml url=https://i.ytimg.com/sb/mTLyGwWuQKs/storyboard3_L0/default.jpg?sqp=-oaymwENSDfyq4qpAwVwAcABBqLzl_8DBgjeh-mmBg==&sigh=<hidden>
+  fmt id=sb2 height=45 ext=mhtml proto=mhtml url=https://i.ytimg.com/sb/mTLyGwWuQKs/storyboard3_L1/M$M.jpg?sqp=-oaymwENSDfyq4qpAwVwAcABBqLzl_8DBgjeh-mmBg==&sigh=<hidden>
+  fmt id=sb1 height=90 ext=mhtml proto=mhtml url=https://i.ytimg.com/sb/mTLyGwWuQKs/storyboard3_L2/M$M.jpg?sqp=-oaymwENSDfyq4qpAwVwAcABBqLzl_8DBgjeh-mmBg==&sigh=<hidden>
+  fmt id=sb0 height=180 ext=mhtml proto=mhtml url=https://i.ytimg.com/sb/mTLyGwWuQKs/storyboard3_L3/M$M.jpg?sqp=-oaymwENSDfyq4qpAwVwAcABBqLzl_8DBgjeh-mmBg==&sigh=<hidden>
+  fmt id=233 height=None ext=mp4 proto=m3u8_native url=https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1797083171/ei/w_sca4GgEcaFhcIPpPSPkAM/ip/195.54.160.133/id/9932f21b05ae40ab/itag/233
+  fmt id=234 height=None ext=mp4 proto=m3u8_native url=https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1797083171/ei/w_sca4GgEcaFhcIPpPSPkAM/ip/195.54.160.133/id/9932f21b05ae40ab/itag/234
+  fmt id=139 height=None ext=m4a proto=https url=https://rr3---sn-2ohpa5-55.googlevideo.com/videoplayback?expire=1797083171&ei=w_sca4GgEcaFhcIPpPSPkAM&ip=195.54.160.133&id=o-AMMjOlSxhMMulj2YL_8zx2pD-
+  fmt id=140 height=None ext=m4a proto=https url=https://rr3---sn-2ohpa5-55.googlevideo.com/videoplayback?expire=1797083171&ei=w_sca4GgEcaFhcIPpPSPkAM&ip=195.54.160.133&id=o-AMMjOlSxhMMulj2YL_8zx2pD-
+  fmt id=251 height=None ext=webm proto=https url=https://rr3---sn-2ohpa5-55.googlevideo.com/videoplayback?expire=1797083171&ei=w_sca4GgEcaFhcIPpPSPkAM&ip=195.54.160.133&id=o-AMMjOlSxhMMulj2YL_8zx2pD-
+  fmt id=269 height=144 ext=mp4 proto=m3u8_native url=https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1797083171/ei/w_sca4GgEcaFhcIPpPSPkAM/ip/195.54.160.133/id/9932f21b05ae40ab/itag/269
+  fmt id=160 height=144 ext=mp4 proto=https url=https://rr3---sn-2ohpa5-55.googlevideo.com/videoplayback?expire=1797083171&ei=w_sca4GgEcaFhcIPpPSPkAM&ip=195.54.160.133&id=o-AMMjOlSxhMMulj2YL_8zx2pD-
+  fmt id=230 height=360 ext=mp4 proto=m3u8_native url=https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1797083171/ei/w_sca4GgEcaFhcIPpPSPkAM/ip/195.54.160.133/id/9932f21b05ae40ab/itag/230
+  fmt id=134 height=360 ext=mp4 proto=https url=https://rr3---sn-2ohpa5-55.googlevideo.com/videoplayback?expire=1797083171&ei=w_sca4GgEcaFhcIPpPSPkAM&ip=195.54.160.133&id=o-AMMjOlSxhMMulj2YL_8zx2pD-
+  fmt id=605 height=360 ext=mp4 proto=m3u8_native url=https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1797083171/ei/w_sca4GgEcaFhcIPpPSPkAM/ip/195.54.160.133/id/9932f21b05ae40ab/itag/605
+  fmt id=243 height=360 ext=webm proto=https url=https://rr3---sn-2ohpa5-55.googlevideo.com/videoplayback?expire=1797083171&ei=w_sca4GgEcaFhcIPpPSPkAM&ip=195.54.160.133&id=o-AMMjOlSxhMMulj2YL_8zx2pD-
+  fmt id=232 height=720 ext=mp4 proto=m3u8_native url=https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1797083171/ei/w_sca4GgEcaFhcIPpPSPkAM/ip/195.54.160.133/id/9932f21b05ae40ab/itag/232
+  fmt id=136 height=720 ext=mp4 proto=https url=https://rr3---sn-2ohpa5-55.googlevideo.com/videoplayback?expire=1797083171&ei=w_sca4GgEcaFhcIPpPSPkAM&ip=195.54.160.133&id=o-AMMjOlSxhMMulj2YL_8zx2pD-
+  fmt id=270 height=1080 ext=mp4 proto=m3u8_native url=https://manifest.googlevideo.com/api/manifest/hls_playlist/expire/1797083171/ei/w_sca4GgEcaFhcIPpPSPkAM/ip/195.54.160.133/id/9932f21b05ae40ab/itag/270
+  fmt id=137 height=1080 ext=mp4 proto=https url=https://rr3---sn-2ohpa5-55.googlevideo.com/videoplayback?expire=1797083171&ei=w_sca4GgEcaFhcIPpPSPkAM&ip=195.54.160.133&id=o-AMMjOlSxhMMulj2YL_8zx2pD-
+Link Lab module not found in memory (open Lab > Link Lab once, then run this job again)
