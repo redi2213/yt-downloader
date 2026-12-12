@@ -24,7 +24,7 @@ SITE = "https://liteapks.com"
 BROWSE_URL = SITE + "/"
 WORKER_HOSTS = ("download.liteapks.dev", "download-old.liteapks.dev")
 MAX_MOD = 12
-PLUGIN_VERSION = 2   # 2 = Cloudflare check in the in-app browser
+PLUGIN_VERSION = 3   # 3 = whole read done in the in-app browser when plain requests are blocked
 MAX_BUTTONS = 30
 
 ATTR_RE = re.compile(r"([\w:-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')", re.S)
@@ -146,20 +146,6 @@ def _b64url(v):
     return ""
 
 
-def download_base(url, log, html=""):
-    """https://liteapks.com/download/<slug>-<id> for an app page or a download page link."""
-    sp = urlsplit(url.strip())
-    if _host(url) != "liteapks.com":
-        raise Fail("This is not a liteapks.com link.")
-    m = DL_PATH_RE.match(sp.path)
-    if m:
-        return "%s/download/%s" % (SITE, m.group(1))
-    html = html or _get(SITE + sp.path, log)
-    for mm in re.finditer(r"href=[\"'](?:https?://(?:www\.)?liteapks\.com)?(/download/[a-z0-9-]+-\d+)/?[\"']", html, re.I):
-        return SITE + mm.group(1)
-    raise Fail("No download page link found on this page. Open an app/game page (…/name.html).")
-
-
 def parse_download(html, base):
     """Items of a download page: [{group, label, url, kind: mod|direct, size}]."""
     heads = [(m.start(), _text(m.group(1))) for m in HDR_RE.finditer(html)]
@@ -187,13 +173,12 @@ def parse_download(html, base):
     return items
 
 
-def resolve_mod(url, referer, log):
-    """/download/<app>/<n> page -> (real download link with token, file name)."""
-    html = _get(url, log, referer)
+def _mod_from_html(html):
+    """Html of a /download/<app>/<n> page -> (real download link with token, file name)."""
     tag = re.search(r"<div\b[^>]*\bid=[\"']download[\"'][^>]*>", html, re.I)
     link = _b64url(_attrs(tag.group(0)).get("data-link", "")) if tag else ""
     if not link:
-        raise Fail("No data-link on %s (the site changed?)" % _hide(url))
+        raise Fail("No data-link on the page (the site changed?)")
     name = ""
     m = re.search(r"You are downloading\s*([^<]+)<", html)
     if m:
@@ -201,40 +186,73 @@ def resolve_mod(url, referer, log):
     return _with_token(link), name or _file_name(link)
 
 
-def collect(page, html, log):
-    base = download_base(page, log, html)
-    if html and DL_PATH_RE.match(urlsplit(page).path):
-        log.append("download page taken from the in-app browser (%d chars)" % len(html))
-    else:
-        html = _get(base, log)
-    title = _page_title(html) or "LiteAPKs download"
-    items = parse_download(html, base)
-    if not items:
-        raise Fail("The download page has no file links.")
-    groups, order, mods = {}, [], 0
+def resolve_mod(url, referer, log):
+    return _mod_from_html(_get(url, log, referer))
+
+
+def _dl_link(html):
+    for mm in re.finditer(r"href=[\"'](?:https?://(?:www\.)?liteapks\.com)?(/download/[a-z0-9-]+-\d+)/?[\"']", html or "", re.I):
+        return SITE + mm.group(1)
+    return ""
+
+
+def _assemble(page, base, title, items, mods):
+    """mods: {mod page url: (link, name) or an error text}."""
+    groups, order = {}, []
     for it in items:
         row = {"label": it["label"], "size": it["size"], "kind": it["kind"], "name": "", "url": "", "note": ""}
         if it["kind"] == "mod":
-            if mods >= MAX_MOD:
+            got = mods.get(it["url"])
+            if got is None:
                 continue
-            mods += 1
-            try:
-                row["url"], row["name"] = resolve_mod(it["url"], base, log)
-            except Exception as e:
-                row["note"] = str(e)[:140]
-                log.append("MOD FAIL %s: %s" % (_hide(it["url"]), e))
+            if isinstance(got, str):
+                row["note"] = got[:140]
+            else:
+                row["url"], row["name"] = got
         else:
             row["url"] = _with_token(it["url"])
             row["name"] = _file_name(it["url"])
-        if it["group"] == "Files" and it["kind"] == "mod":
-            it["group"] = "MOD files"
-        if it["group"] not in groups:
-            groups[it["group"]] = []
-            order.append(it["group"])
-        groups[it["group"]].append(row)
+        grp = "MOD files" if (it["group"] == "Files" and it["kind"] == "mod") else it["group"]
+        if grp not in groups:
+            groups[grp] = []
+            order.append(grp)
+        groups[grp].append(row)
     out = [{"title": g, "rows": groups[g]} for g in order]
     count = sum(1 for g in out for r in g["rows"] if r["url"])
-    return {"title": title, "page": page, "base": base, "groups": out, "count": count}
+    return {"title": title or "LiteAPKs download", "page": page, "base": base, "groups": out, "count": count}
+
+
+def collect(page, html, log):
+    sp = urlsplit(page.strip())
+    if _host(page) != "liteapks.com":
+        raise Fail("This is not a liteapks.com link.")
+    m = DL_PATH_RE.match(sp.path)
+    if m:
+        base = "%s/download/%s" % (SITE, m.group(1))
+    else:
+        base = _dl_link(html or "") or _dl_link(_get(SITE + sp.path, log))
+        if not base:
+            raise Fail("No download page link found on this page. Open an app/game page (…/name.html).")
+    if html and m:
+        log.append("download page taken from the in-app browser (%d chars)" % len(html))
+    else:
+        html = _get(base, log)
+    items = parse_download(html, base)
+    if not items:
+        raise Fail("The download page has no file links.")
+    mods, n = {}, 0
+    for it in items:
+        if it["kind"] != "mod" or n >= MAX_MOD:
+            continue
+        n += 1
+        try:
+            mods[it["url"]] = resolve_mod(it["url"], base, log)
+        except Blocked:
+            raise
+        except Exception as e:
+            mods[it["url"]] = str(e)
+            log.append("MOD FAIL %s: %s" % (_hide(it["url"]), e))
+    return _assemble(page, base, _page_title(html), items, mods)
 
 
 def _report(host, page, log, result, error):
@@ -317,8 +335,8 @@ def run(host, page, html=""):
     def done(data, err):
         if err or not data:
             host.replace(show_error, "Plugin crashed: %s" % err, "\n".join(log), "not saved", page)
-        elif data.get("blocked") and CF["tries"] < 2 and _bt() is not None:
-            host.replace(cf_screen, page)
+        elif data.get("blocked") and _bt() is not None:
+            host.replace(browser_collect, page, html)
         elif data["error"]:
             host.replace(show_error, data["error"], data["report"], data["saved"], page)
         else:
@@ -389,6 +407,122 @@ def _bt():
         return browser_tool if browser_tool.supported() else None
     except Exception:
         return None
+
+
+def finish_screen(host, page, log, result, error):
+    host.title("Saving the log")
+    host.status()
+    host.set_status("Done. Saving the log...")
+
+    def work():
+        report = _report(host, page, log, result, error)
+        return {"report": report, "saved": _save(host, report)}
+
+    def done(data, err):
+        if err or not data:
+            host.replace(show_error, "Plugin crashed: %s" % err, "\n".join(log), "not saved", "")
+        elif error:
+            host.replace(show_error, error, data["report"], data["saved"], "")
+        else:
+            host.replace(show_results, result, data["report"], data["saved"])
+    host.background(work, done=done)
+
+
+def browser_collect(host, page, html=""):
+    """Plain requests are blocked (Cloudflare): read the download page and every MOD page INSIDE the in-app browser
+    (its cookies, TLS and user agent), one after another, then show the same result screen."""
+    bt = _bt()
+    log = ["plain requests were blocked: reading in the in-app browser"]
+    if bt is None:
+        return host.replace(finish_screen, page, log, None, "liteapks.com blocks plain requests and this app has no "
+                                                             "in-app browser tool.")
+    host.title("Reading in the in-app browser")
+    host.status()
+    host.set_status("Opening liteapks.com... If a checkbox shows, tap it. (up to 90 s per page)")
+    st = {"cur": "", "ready": None, "nxt": None, "t0": 0.0, "poll": 0.0, "busy": False, "done": False,
+          "base": "", "title": "", "items": [], "mods": {}, "queue": [], "curmod": ""}
+    m = DL_PATH_RE.match(urlsplit(page).path)
+    if m:
+        st["base"] = "%s/download/%s" % (SITE, m.group(1))
+    elif html:
+        st["base"] = _dl_link(html)
+
+    def end(ctx, result, error):
+        if st["done"]:
+            return
+        st["done"] = True
+        ctx.finish(lambda: host.replace(finish_screen, page, log, result, error))
+
+    def visit(ctx, url, ready, nxt, what):
+        st.update(cur=url, ready=ready, nxt=nxt, t0=time.time(), poll=0.0)
+        log.append("OPEN %s" % _hide(url))
+        ctx.say("Opening %s..." % what)
+        ctx.load(url)
+
+    def on_app(ctx, h):
+        base = _dl_link(h)
+        if not base:
+            return end(ctx, None, "No download page link found on this page. Open an app/game page (…/name.html).")
+        st["base"] = base
+        visit(ctx, base, lambda x: "dl-item" in x, on_base, "the download page")
+
+    def on_base(ctx, h):
+        st["title"] = _page_title(h)
+        items = parse_download(h, st["base"])
+        if not items:
+            return end(ctx, None, "The download page has no file links.")
+        st["items"] = items
+        st["queue"] = [it["url"] for it in items if it["kind"] == "mod"][:MAX_MOD]
+        log.append("download page: %d item(s), %d MOD page(s) to open" % (len(items), len(st["queue"])))
+        next_mod(ctx)
+
+    def next_mod(ctx):
+        if not st["queue"]:
+            return end(ctx, _assemble(page, st["base"], st["title"], st["items"], st["mods"]), "")
+        st["curmod"] = st["queue"].pop(0)
+        visit(ctx, st["curmod"], lambda x: "data-link=" in x and "download" in x, on_mod, "a MOD page")
+
+    def on_mod(ctx, h):
+        try:
+            st["mods"][st["curmod"]] = _mod_from_html(h)
+        except Exception as e:
+            st["mods"][st["curmod"]] = str(e)
+            log.append("MOD FAIL %s: %s" % (_hide(st["curmod"]), e))
+        next_mod(ctx)
+
+    def tick(ctx):
+        if st["done"] or st["busy"]:
+            return
+        now = time.time()
+        if not st["cur"]:
+            if st["base"]:
+                return visit(ctx, st["base"], lambda x: "dl-item" in x, on_base, "the download page")
+            return visit(ctx, page, lambda x: bool(_dl_link(x)), on_app, "the app page")
+        if now - st["poll"] < 1.5:
+            return
+        st["poll"] = now
+        el = now - st["t0"]
+        if el > 90:
+            return end(ctx, None, "Timed out (90 s) on %s" % _hide(st["cur"]))
+        want = urlsplit(st["cur"]).path.rstrip("/")
+        at = urlsplit(ctx.url or "").path.rstrip("/")
+        if at != want or "just a moment" in (ctx.title or "").lower():
+            ctx.say("Waiting for the page... %d s. Tap the checkbox if it shows." % el)
+            return
+        st["busy"] = True
+
+        def got(h):
+            st["busy"] = False
+            h = h or ""
+            if st["done"] or "just a moment" in _bt_title(h) or not st["ready"](h):
+                return
+            st["nxt"](ctx, h)
+        ctx.read_html(got)
+
+    host.back_button("Back", to=host.back)
+    host.after(0.3, lambda: bt.start(host.nav, page if not st["base"] else st["base"], "LiteAPKs", [], host.back,
+                                     on_tick=tick, back_text="Cancel", close_on_finish=True) or
+               host.replace(finish_screen, page, log, None, "Could not open the in-app browser."))
 
 
 def _bt_title(html):
