@@ -1,14 +1,14 @@
 DLPSGame links log
-2026-12-12 01:16:12 UTC
+2026-12-12 01:19:18 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.97 id=dlpsgame_links
-page: https://dlpsgame.com/the-last-cube-ps4-pkg/
+page: https://dlpsgame.com/apocalypse-rider-ps4-pkg/
 
 --- steps ---
-GET https://dlpsgame.com/the-last-cube-ps4-pkg/ -> HTTP 403, 5673 bytes
+GET https://dlpsgame.com/apocalypse-rider-ps4-pkg/ -> HTTP 403, 5688 bytes
   Cloudflare check on dlpsgame.com: retrying with the export cookie
   cookie from export 2026-12-10_06-28-08: found, user agent from export
-GET https://dlpsgame.com/the-last-cube-ps4-pkg/ -> HTTP 403, 5673 bytes (cookie)
+GET https://dlpsgame.com/apocalypse-rider-ps4-pkg/ -> HTTP 403, 5690 bytes (cookie)
 
 --- result ---
 FAILED: Cloudflare check on dlpsgame.com again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
