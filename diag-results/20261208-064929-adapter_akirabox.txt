@@ -1,9 +1,0 @@
-# Diagnostics (adapter_akirabox) 2026-12-08 06:49:20 UTC, diag.py v2026-12-08a
-
-## Adapter test: AkiraBox (from export) (adapter_akirabox)
-adapter: akirabox (AkiraBox) WAIT=60 CLICK_EACH=False NEEDS_HTML=False
-CLICK_JS: (none)
-export: akirabox.to/2026-12-08_09-39-18
-page url: akirabox.to | hooked: 5 | html: 66120 chars | state: ok
-matches(meta url): True
-EXTRACT OK: name=(DLPSGAME.COM)--CUSA02892 (V1.02).rar | host=akirabox.com | link length=482 | note=AkiraBox link (signed; may expire, so use it soon).
