@@ -1,30 +1,14 @@
 DLPSGame links log
-2026-12-10 08:41:32 UTC
+2026-12-12 01:16:12 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.97 id=dlpsgame_links
-page: https://dlpsgame.com/gray-dawn-ps4-pkg/
+page: https://dlpsgame.com/the-last-cube-ps4-pkg/
 
 --- steps ---
-GET https://dlpsgame.com/gray-dawn-ps4-pkg/ -> HTTP 403, 5660 bytes
+GET https://dlpsgame.com/the-last-cube-ps4-pkg/ -> HTTP 403, 5673 bytes
   Cloudflare check on dlpsgame.com: retrying with the export cookie
-  using the cookie made by the phone's browser view
-GET https://dlpsgame.com/gray-dawn-ps4-pkg/ -> HTTP 200, 104200 bytes (cookie)
-game page: Gray Dawn, 1 group(s)
-  page read from the phone's browser view (12988 bytes)
-  page read from the phone's browser view (6152 bytes)
-  sub page Akia: 2 link(s)
-  page read from the phone's browser view (6152 bytes)
-  sub page Rootz: 2 link(s)
-  page read from the phone's browser view (6152 bytes)
-  sub page Viki: 2 link(s)
-  page read from the phone's browser view (6152 bytes)
-  sub page Dith: 2 link(s)
-  page read from the phone's browser view (6152 bytes)
-  sub page Data: 2 link(s)
-  middle page downloadgameps3.net: 2 link(s), password found
+  cookie from export 2026-12-10_06-28-08: found, user agent from export
+GET https://dlpsgame.com/the-last-cube-ps4-pkg/ -> HTTP 403, 5673 bytes (cookie)
 
 --- result ---
-OK: 2 link(s) for Gray Dawn
- CUSA27531 – EUR Game (v1.01) (10.50+) | password: (DLPSGAME.COM) | ok
-   Akia | developers.cloudflare.com | https://developers.cloudflare.com/support/troubleshooting/http-status-codes/cloudflare-1xxx-errors/error-1015/
-   Akia | cloudflare.com | https://www.cloudflare.com/5xx-error-landing
+FAILED: Cloudflare check on dlpsgame.com again: the cookie is old or tied to another IP/browser. Use "Refresh Cloudflare cookie + get links" (browser view), or Export cookies > Full page export
