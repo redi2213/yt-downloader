@@ -425,6 +425,27 @@ jobs:
             fi
 
             if [ "$DL_OK" != "1" ]; then
+              # Last resort: YouTube answers 403 to the SABR/tv/web clients from GitHub IPs.
+              # Retry with other clients and plain (non-SABR) formats, with and without cookies.
+              echo "::warning::All SABR attempts failed; last resort with clients android_vr,ios,web_embedded and plain formats"
+              CLIENT_ARGS="youtube:player_client=android_vr,ios,web_embedded"
+              if [[ "$FORMAT_ID" =~ ^([0-9]+)p$ ]]; then
+                H="${BASH_REMATCH[1]}"
+                PLAIN_SPEC="bv*[height<=${H}]+ba/b[height<=${H}]/b"
+              else
+                PLAIN_SPEC="bv*+ba/b"
+              fi
+              for CK in with without; do
+                rm -f filename.txt metadata.txt
+                rm -f -- *.f[0-9]*.mkv *.f[0-9]*.mp4 *.f[0-9]*.webm *.part *.ytdl
+                if [ "$CK" = "with" ]; then COOKIE_ARGS=(--cookies cookies.txt); else COOKIE_ARGS=(); fi
+                FORMAT_SPEC="$PLAIN_SPEC"
+                if run_dl "$FORMAT_SPEC"; then DL_OK=1; break; fi
+              done
+            fi
+
+
+            if [ "$DL_OK" != "1" ]; then
               echo "::error::Download failed with format spec: $FORMAT_SPEC"
               echo "=== RAW format_id values yt-dlp actually uses for filtering (not the -F display table) ==="
               dump_raw_formats
