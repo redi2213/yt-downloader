@@ -1,12 +1,23 @@
 LiteAPKs links log
-2026-12-12 01:46:31 UTC
+2026-12-12 01:46:41 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.97 id=liteapk_links
 plugin_version=3
 page: https://liteapks.com/spotify-2.html
 
 --- steps ---
-GET https://liteapks.com/download/spotify-music-98 -> 403 (5688 chars)
+plain requests were blocked: reading in the in-app browser
+OPEN https://liteapks.com/download/spotify-music-98
+download page: 4 item(s), 3 MOD page(s) to open
+OPEN https://liteapks.com/download/spotify-music-98/1
+OPEN https://liteapks.com/download/spotify-music-98/2
+OPEN https://liteapks.com/download/spotify-music-98/3
 
 --- result ---
-FAILED: liteapks.com blocked the plain request (HTTP 403, Cloudflare check).
+OK: 4 link(s) for Spotify Premium v9.2.8.2987 MOD APK (Final, Unlocked, Amoled) Download
+ MOD files
+   Download apk v9.1.94.1912 - Mod 1 165.0 MB | https://download.liteapks.dev/Spotify/Spotify%20v9.1.94.1912%20(Premium).apk?token=<hidden> | ok
+   Download apk v9.1.36.1948 - Mod 2 135 MB | https://download.liteapks.dev/Spotify/Spotify%20v9.1.36.1948%20(Premium)%20Mod2.apk?token=<hidden> | ok
+   Download apk v1.9.0.72404- Premium 19 MB | https://download-old.liteapks.dev/Spotify%20Lite/Spotify%20Lite%20v1.9.0.72404%20(Premium)%20Fix.apk?token=<hidden> | ok
+ Original file on Google Play
+   Download XAPK 9.2.6.2785 138,8 MB | https://spotifypremium.sh/affiliates/liteapk_camp01/SpotifyPremium.apk | ok
