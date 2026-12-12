@@ -1,12 +1,20 @@
 LiteAPKs links log
-2026-12-12 01:44:17 UTC
+2026-12-12 01:44:29 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.97 id=liteapk_links
 plugin_version=3
 page: https://liteapks.com/peakvisor.html
 
 --- steps ---
-GET https://liteapks.com/peakvisor.html -> 403 (5635 chars)
+plain requests were blocked: reading in the in-app browser
+OPEN https://liteapks.com/peakvisor.html
+OPEN https://liteapks.com/download/peakvisor-42041
+download page: 2 item(s), 2 MOD page(s) to open
+OPEN https://liteapks.com/download/peakvisor-42041/1
+OPEN https://liteapks.com/download/peakvisor-42041/2
 
 --- result ---
-FAILED: liteapks.com blocked the plain request (HTTP 403, Cloudflare check).
+OK: 2 link(s) for PeakVisor v2.9.97 APK (Full Version) Download
+ MOD files
+   Download apk 173 MB | https://download.liteapks.dev/PeakVisor/PeakVisor%20v2.9.79%20(PREMIUM).apk?token=<hidden> | ok
+   Download apk 135 MB | https://download.liteapks.dev/PeakVisor/PeakVisor%20v2.9.74%20(Patched).apk?token=<hidden> | ok
