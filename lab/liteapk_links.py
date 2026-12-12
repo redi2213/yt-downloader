@@ -33,9 +33,14 @@ HDR_RE = re.compile(r"px-5 py-3\.5[^>]*>(.*?)</div>", re.S)
 DL_PATH_RE = re.compile(r"^/download/([a-z0-9-]+-\d+)(?:/(\d+))?/?$", re.I)
 SIZE_RE = re.compile(r"(\d+(?:[.,]\d+)?\s*(?:KB|MB|GB))", re.I)
 W = {"last": ""}
+CF = {"cookie": "", "ua": "", "tries": 0}   # Cloudflare cookie + user agent made by the in-app browser
 
 
 class Fail(Exception):
+    pass
+
+
+class Blocked(Fail):
     pass
 
 
@@ -46,10 +51,12 @@ def _hide(s):
 
 def _http(url, referer=None):
     """(status code, text). requests inside the APK, urllib as fallback."""
-    headers = {"User-Agent": UA, "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
+    headers = {"User-Agent": CF["ua"] or UA, "Accept": "text/html,application/xhtml+xml,*/*;q=0.8",
                "Accept-Language": "en-US,en;q=0.9"}
     if referer:
         headers["Referer"] = referer
+    if CF["cookie"] and _host(url) == "liteapks.com":
+        headers["Cookie"] = CF["cookie"]
     try:
         import requests
     except Exception:
@@ -75,8 +82,7 @@ def _get(url, log, referer=None):
     log.append("GET %s -> %s (%d chars)" % (_hide(url), code, len(text)))
     low = text[:3000].lower()
     if code in (403, 503) or "just a moment" in low or "cf-challenge" in low:
-        raise Fail("liteapks.com blocked the plain request (HTTP %s, probably Cloudflare). Use 'Browse liteapks.com' "
-                   "and tap 'Get links of this page' there." % code)
+        raise Blocked("liteapks.com blocked the plain request (HTTP %s, Cloudflare check)." % code)
     if code != 200:
         raise Fail("HTTP %s for %s" % (code, _hide(url)))
     return text
@@ -139,7 +145,7 @@ def _b64url(v):
     return ""
 
 
-def download_base(url, log):
+def download_base(url, log, html=""):
     """https://liteapks.com/download/<slug>-<id> for an app page or a download page link."""
     sp = urlsplit(url.strip())
     if _host(url) != "liteapks.com":
@@ -147,7 +153,7 @@ def download_base(url, log):
     m = DL_PATH_RE.match(sp.path)
     if m:
         return "%s/download/%s" % (SITE, m.group(1))
-    html = _get(SITE + sp.path, log)
+    html = html or _get(SITE + sp.path, log)
     for mm in re.finditer(r"href=[\"'](?:https?://(?:www\.)?liteapks\.com)?(/download/[a-z0-9-]+-\d+)/?[\"']", html, re.I):
         return SITE + mm.group(1)
     raise Fail("No download page link found on this page. Open an app/game page (…/name.html).")
@@ -195,7 +201,7 @@ def resolve_mod(url, referer, log):
 
 
 def collect(page, html, log):
-    base = download_base(page, log)
+    base = download_base(page, log, html)
     if html and DL_PATH_RE.match(urlsplit(page).path):
         log.append("download page taken from the in-app browser (%d chars)" % len(html))
     else:
@@ -281,7 +287,7 @@ def build(host):
             url.text = str(host.prefill).strip()
     except Exception:
         pass
-    host.button("Get links (this phone)", lambda: host.show(run, url.text.strip()))
+    host.button("Get links (this phone)", lambda: (CF.update(tries=0), host.show(run, url.text.strip())))
     host.button("Browse liteapks.com", lambda: host.show(browse_screen))
     host.status()
     host.back_button("Back")
@@ -294,19 +300,23 @@ def run(host, page, html=""):
     log = []
 
     def work():
-        result, error = None, ""
+        result, error, blocked = None, "", False
         try:
             result = collect(page, html, log)
+        except Blocked as e:
+            error, blocked = str(e), True
         except Exception as e:
             error = str(e) if isinstance(e, Fail) else "%s: %s" % (type(e).__name__, e)
             if not isinstance(e, Fail):
                 log.append(traceback.format_exc())
         report = _report(host, page, log, result, error)
-        return {"result": result, "error": error, "report": report, "saved": _save(host, report)}
+        return {"result": result, "error": error, "report": report, "saved": _save(host, report), "blocked": blocked}
 
     def done(data, err):
         if err or not data:
             host.replace(show_error, "Plugin crashed: %s" % err, "\n".join(log), "not saved", page)
+        elif data.get("blocked") and CF["tries"] < 2 and _bt() is not None:
+            host.replace(cf_screen, page)
         elif data["error"]:
             host.replace(show_error, data["error"], data["report"], data["saved"], page)
         else:
@@ -379,6 +389,64 @@ def _bt():
         return None
 
 
+def _bt_title(html):
+    m = re.search(r"<title[^>]*>(.*?)</title>", html or "", re.I | re.S)
+    return H.unescape(m.group(1)).strip().lower() if m else ""
+
+
+def cf_screen(host, page):
+    """Passes the Cloudflare check in the IN-APP BROWSER, keeps its cookie + user agent, then runs the search again
+    with the page HTML the browser read."""
+    bt = _bt()
+    fail = lambda m: host.replace(show_error, m, "", "not saved", "")
+    if bt is None:
+        return fail("liteapks.com shows a Cloudflare check and this app has no in-app browser tool.")
+    CF["tries"] += 1
+    host.title("Cloudflare check")
+    host.status()
+    host.set_status("Opening liteapks.com in the in-app browser... (up to 90 s). If a checkbox shows, tap it.")
+    st = {"t0": 0.0, "busy": False, "done": False, "force": False}
+
+    def force(ctx):
+        st["force"] = True
+        ctx.say("Reading the page now...")
+
+    def tick(ctx):
+        if st["done"] or st["busy"]:
+            return
+        now = time.time()
+        if not st["t0"]:
+            st["t0"] = now
+        el = now - st["t0"]
+        title = (ctx.title or "").lower()
+        if el > 90:
+            st["done"] = True
+            ctx.finish(lambda: fail("The Cloudflare check was not passed in 90 seconds. Try again."))
+            return
+        if not st["force"] and (el < 3 or not title or "just a moment" in title):
+            ctx.say("Waiting for the check... %d s. Tap the checkbox if it shows." % el)
+            return
+        st["busy"] = True
+
+        def got(html):
+            st["busy"] = False
+            if st["done"]:
+                return
+            html = html or ""
+            if len(html) < 500 or "just a moment" in _bt_title(html):
+                return
+            st["done"] = True
+            ck, ua = ctx.cookie(SITE + "/")
+            CF["cookie"], CF["ua"] = ck or "", ua or ""
+            ctx.finish(lambda: host.replace(run, page, html))
+        ctx.read_html(got)
+
+    host.back_button("Back", to=host.back)
+    host.after(0.3, lambda: bt.start(host.nav, page, "Cloudflare", [("Read page now", force)], host.back,
+                                     on_tick=tick, back_text="Cancel", close_on_finish=True) or
+               fail("Could not open the in-app browser."))
+
+
 def browse_screen(host, start_url=None):
     """liteapks.com in the IN-APP BROWSER: open an app, then 'Get links of this page' in the tool row. 'Back to tool'
     returns here. The page HTML is read from the browser view, so it works even if a plain request is blocked."""
@@ -399,6 +467,9 @@ def browse_screen(host, start_url=None):
             return
         W["last"] = url
         ctx.say("Reading the page...")
+        ck, ua = ctx.cookie(SITE + "/")
+        CF["cookie"], CF["ua"] = ck or "", ua or ""
+        CF["tries"] = 0
 
         def got(html):
             ctx.finish(lambda: host.show(run, url, html or ""))
