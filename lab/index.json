@@ -345,6 +345,21 @@
       ]
     },
     {
+      "id": "liteapk_links",
+      "title": "LiteAPKs links",
+      "file": "liteapk_links.py",
+      "description": "Give a liteapks.com app or game page link, get the direct download links (Original and MOD files; the MOD link is rebuilt with the site's 3-hour token) and send any file to GitHub. Or browse the site in the in-app browser and tap 'Get links of this page'. Runs on this phone, no GitHub run.",
+      "min_host": 1,
+      "meta": {
+        "id": "liteapk_links",
+        "title": "LiteAPKs links",
+        "domains": [
+          "liteapks.com",
+          "www.liteapks.com"
+        ]
+      }
+    },
+    {
       "id": "video_namer",
       "title": "Video namer (phash + StashDB)",
       "file": "video_namer.py",
