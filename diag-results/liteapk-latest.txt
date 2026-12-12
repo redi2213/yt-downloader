@@ -1,17 +1,12 @@
 LiteAPKs links log
-2026-12-12 01:50:22 UTC
+2026-12-12 01:52:12 UTC
 python 3.14.2 | Android-13-aarch64-64bit-ELF
 app_version=2.97 id=liteapk_links
 plugin_version=3
-page: https://liteapks.com/plants-vs-zombies-2.html
+page: https://liteapks.com/last-z-survival-shooter.html
 
 --- steps ---
-plain requests were blocked: reading in the in-app browser
-OPEN https://liteapks.com/download/plants-vs-zombies-2-14569
-download page: 1 item(s), 1 MOD page(s) to open
-OPEN https://liteapks.com/download/plants-vs-zombies-2-14569/1
+GET https://liteapks.com/download/last-z-survival-shooter-634400 -> 403 (5750 chars)
 
 --- result ---
-OK: 1 link(s) for Plants vs Zombies 2 v13.6.3 MOD APK (Unlimited Resources, Mega Menu) Download
- v13.6.3 - Mod
-   Download apk installer Unlimited Coins/Gems 926 MB | https://download.liteapks.dev/Plants%20vs%20Zombies%202/plants-vs-zombies2-v13.6.3-mod-installer.apk?token=<hidden> | ok
+FAILED: liteapks.com blocked the plain request (HTTP 403, Cloudflare check).
